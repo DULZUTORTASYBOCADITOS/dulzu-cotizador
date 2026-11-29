@@ -230,6 +230,33 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .sheet footer .thanks{font-family:"Fraunces",serif;font-size:10.5pt;color:#D8334F}
 .sheet footer img{width:7mm;height:7mm}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Tipo de hoja: completa / rápida (29/11/2026) */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;padding:0;border:0}
+.seg label{align-items:center;justify-content:center;text-align:center;gap:2px;min-height:52px;padding:8px 10px;border-radius:9px;cursor:pointer;color:var(--ink);text-transform:none;letter-spacing:0;font-size:15px;font-weight:500}
+.seg label small{font-size:12px;font-weight:400;color:var(--muted)}
+.seg input:checked+label{background:var(--accent);color:var(--on-accent)}
+.seg input:checked+label small{color:var(--on-accent);opacity:.85}
+.seg input:focus-visible+label{outline:2px solid var(--focus);outline-offset:2px}
+body.rapida [data-full]{display:none!important}
+body.rapida .sheet-wrap{max-width:520px;margin-inline:auto}
+.sheet.rapida{width:140mm;height:auto}
+.sheet .page.q.qr{width:140mm;height:auto;overflow:visible}
+.qr .q-head{margin:0 9mm;padding:6mm 0 5mm}
+.qr .q-lock{gap:2.6mm}.qr .q-lock .m{width:13mm;height:13mm}.qr .q-lock .w{height:13.5mm}
+.qr .q-tit{font-size:19pt}
+.qr .q-meta{margin-top:2mm;font-size:8pt}
+.qr .q-para{margin:5mm 9mm 0}
+.qr .q-nom{font-size:14pt}
+.qr .q-tab{margin:5mm 9mm 0}
+.qr .q-th,.qr .q-r{grid-template-columns:60% 14% 26%}
+.qr .q-th{font-size:8.4pt;padding:0 2.4mm 2mm}
+.qr .q-r{padding:2mm 2.4mm}
+.qr .q-tot{margin:4mm 9mm 0 auto;width:72mm;margin-right:9mm}
+.qr .q-nota{margin:5mm 9mm 0;background:#FBF4E8;border-radius:2mm;padding:2.8mm 3.6mm;font-size:7.8pt;line-height:1.55;color:#6F5036}
+.qr .q-nota b{color:#3F2B26;font-weight:500}
+.qr .q-pie{margin:5mm 9mm 0;padding:3mm 0 6mm}
+.qr .q-pie .g{font-size:9.6pt}.qr .q-pie img{width:9mm;height:9mm}
 </style>
 
 <link rel="stylesheet" href="app.css">
@@ -248,6 +275,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div class="grid">
     <form id="f" autocomplete="off">
       <fieldset>
+        <legend><i class="v"></i>Tipo de hoja</legend>
+        <div class="seg" role="radiogroup" aria-label="Tipo de hoja">
+          <input type="radio" name="modo" id="modo-c" value="completa"><label for="modo-c">Completa<small>Todos los detalles · A4</small></label>
+          <input type="radio" name="modo" id="modo-r" value="rapida"><label for="modo-r">Rápida<small>Precio rápido · pocos productos</small></label>
+        </div>
+        <p class="hint" id="modo-hint"></p>
+      </fieldset>
+      <fieldset>
         <legend><i class="v"></i>Cotización</legend>
         <div class="row">
           <label for="fecha">Fecha<input type="date" id="fecha" data-k="fecha"></label>
@@ -261,17 +296,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
           <label for="nombre">Nombre<input id="nombre" data-k="nombre" maxlength="60"></label>
           <label for="whatsapp">WhatsApp<input id="whatsapp" data-k="whatsapp" inputmode="tel" maxlength="20"></label>
         </div>
-        <div class="row">
+        <div class="row" data-full>
           <label for="correo">Correo<input id="correo" data-k="correo" type="email" maxlength="60"></label>
           <label for="empresa">Empresa / RUC<input id="empresa" data-k="empresa" maxlength="50"></label>
         </div>
-        <label for="direccion">Dirección<input id="direccion" data-k="direccion" maxlength="110"></label>
+        <label for="direccion" data-full>Dirección<input id="direccion" data-k="direccion" maxlength="110"></label>
       </fieldset>
 
       <fieldset>
         <legend><i></i>Torta</legend>
         <div class="row">
-          <label for="tematica">Temática / ocasión<input id="tematica" data-k="tematica" maxlength="45"></label>
+          <label for="tematica" data-full>Temática / ocasión<input id="tematica" data-k="tematica" maxlength="45"></label>
           <label for="porciones">Porciones / tamaño<input id="porciones" data-k="porciones" maxlength="45"></label>
         </div>
         <div class="row">
@@ -280,13 +315,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
         </div>
         <div class="row">
           <label for="relleno">Relleno<input id="relleno" data-k="relleno" maxlength="45"></label>
-          <label for="cobertura">Cobertura<input id="cobertura" data-k="cobertura" maxlength="45"></label>
+          <label for="cobertura" data-full>Cobertura<input id="cobertura" data-k="cobertura" maxlength="45"></label>
         </div>
-        <div class="row">
+        <div class="row" data-full>
           <label for="colores">Colores<input id="colores" data-k="colores" maxlength="45"></label>
           <label for="mensaje">Mensaje / nombre<input id="mensaje" data-k="mensaje" maxlength="45"></label>
         </div>
-        <label for="decoracion">Decoración y detalles<textarea id="decoracion" data-k="decoracion" maxlength="300"></textarea></label>
+        <label for="decoracion" data-full>Decoración y detalles<textarea id="decoracion" data-k="decoracion" maxlength="300"></textarea></label>
         <div class="row">
           <label for="precioTorta">Precio total de la torta<span class="money"><input id="precioTorta" data-k="precioTorta" type="number" min="0" step="0.5" inputmode="decimal"></span></label>
         </div>
@@ -324,7 +359,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
     <section class="preview" aria-label="Vista previa de la hoja">
       <div class="pv-bar">
-        <span>Vista previa · A4</span>
+        <span id="pv-lbl">Vista previa · A4</span>
         <button type="button" id="btn-png">Descargar imagen</button>
         <button type="button" class="primary" id="btn-pdf">Descargar PDF</button>
         <button type="button" id="btn-drive">Guardar PDF en Drive</button>
@@ -353,7 +388,7 @@ const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.t
 const fmtDate=s=>{if(!s)return"";const [y,m,d]=s.split("-");return `${d}/${m}/${y}`};
 
 function blank(){const t=new Date(),v=new Date();v.setDate(t.getDate()+7);
-  return {fecha:iso(t),valida:iso(v),entrega:"",nombre:"",whatsapp:"",correo:"",empresa:"",direccion:"",tematica:"",porciones:"",pisos:"",sabor:"",relleno:"",cobertura:"",colores:"",mensaje:"",decoracion:"",precioTorta:"",delivery:"",descuento:"",obs:"",igvDesglose:false,bocas:[{n:"",c:"",p:""}]};}
+  return {fecha:iso(t),valida:iso(v),entrega:"",nombre:"",whatsapp:"",correo:"",empresa:"",direccion:"",tematica:"",porciones:"",pisos:"",sabor:"",relleno:"",cobertura:"",colores:"",mensaje:"",decoracion:"",precioTorta:"",delivery:"",descuento:"",obs:"",igvDesglose:false,modo:"completa",bocas:[{n:"",c:"",p:""}]};}
 function example(){const s=blank();Object.assign(s,{nombre:"Ejemplo: María López",whatsapp:"999 999 999",correo:"",empresa:"",direccion:"Av. Ejemplo 123, Miraflores",
   tematica:"Cumpleaños – jardín encantado",porciones:"25 porciones",pisos:"2 pisos, redonda",sabor:"Vainilla",relleno:"Manjar y fresas",cobertura:"Buttercream",colores:"Rosa pastel y blanco",mensaje:"Feliz cumpleaños Sofía",
   decoracion:"Flores de buttercream en tonos rosa, mariposas de papel comestible y topper con nombre.",precioTorta:"180",delivery:"15",descuento:"",obs:"Datos de ejemplo: reemplázalos con los del cliente.",
@@ -363,11 +398,15 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||typeof S!=="object"||!Array.isArray(S.bocas))S=blank();
 let PREFILLED=false;
 if(window.__PREFILL){let used=null;try{used=localStorage.getItem("dulzu-prefill-id")}catch(e){}
-  if(used!==window.__PREFILL_ID){S=Object.assign(blank(),window.__PREFILL);if(!Array.isArray(S.bocas)||!S.bocas.length)S.bocas=[{n:"",c:"",p:""}];{let k=0;S.bocas=S.bocas.filter(b=>esCaj(b)||(k++<MAXB));S.bocas.forEach(b=>{if(esCaj(b))b.g="caj"})}try{localStorage.setItem("dulzu-prefill-id",window.__PREFILL_ID)}catch(e){}PREFILLED=true;}}
+  if(used!==window.__PREFILL_ID){S=Object.assign(blank(),{modo:(S&&S.modo)||"completa"},window.__PREFILL);if(!Array.isArray(S.bocas)||!S.bocas.length)S.bocas=[{n:"",c:"",p:""}];{let k=0;S.bocas=S.bocas.filter(b=>esCaj(b)||(k++<MAXB));S.bocas.forEach(b=>{if(esCaj(b))b.g="caj"})}try{localStorage.setItem("dulzu-prefill-id",window.__PREFILL_ID)}catch(e){}PREFILLED=true;}}
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
-function fillForm(){document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k]??""});$("igvDesglose").checked=!!S.igvDesglose;renderBocas();}
+function fillForm(){document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k]??""});$("igvDesglose").checked=!!S.igvDesglose;setModo();renderBocas();}
+const esRap=()=>S.modo==="rapida";
+function setModo(){$("modo-c").checked=!esRap();$("modo-r").checked=esRap();document.body.classList.toggle("rapida",esRap());$("pv-lbl").textContent=esRap()?"Vista previa · tarjeta rápida":"Vista previa · A4";
+  $("modo-hint").textContent=esRap()?"Solo los datos esenciales: cliente, torta (sabor, tamaño, relleno), productos y total. Sale como una tarjeta corta, ideal para WhatsApp.":"Hoja A4 con todos los detalles de la torta, datos del cliente y condiciones."}
+document.querySelectorAll('input[name="modo"]').forEach(r=>r.addEventListener("change",e=>{S.modo=e.target.value;setModo();update()}));
 $("igvDesglose").addEventListener("change",e=>{S.igvDesglose=e.target.checked;update()});
 function renderBocas(){const box0=$("bocas"),boxC=$("cajas");box0.innerHTML="";boxC.innerHTML="";
   S.bocas.forEach((b,i)=>{const box=esCaj(b)?boxC:box0;const r=document.createElement("div");r.className="boca";
@@ -400,7 +439,7 @@ const IGV_T=.18;
 function igvParts(t){const tot=Math.round(t*100)/100,base=Math.round(tot/(1+IGV_T)*100)/100;return {base,igv:Math.round((tot-base)*100)/100,tot}}
 function f(v){return has(v)?esc(v):""}
 function lines(n,pitch){let h="";for(let i=1;i<=n;i++)h+=`<div class="rl" style="top:${i*pitch-.3}mm"></div>`;return h}
-function renderSheet(){const tt=totals(),t=tt.t;
+function renderSheet(){$("sheet").classList.toggle("rapida",esRap());if(esRap())return renderRapida();const tt=totals(),t=tt.t;
 /* Diseño 2026-10-30 (aprobado, v7): detalle único por grupos; cada grupo aparece solo si el pedido lo tiene */
 const G={caj:{t:"Porciones en cajas individuales",c:"#D8334F",bg:"#FBE3E7",tx:"#D8334F"},boc:{t:"Bocaditos",c:"#EA7038",bg:"#FDE9DE",tx:"#B4541F"},tem:{t:"Bocaditos temáticos",c:"#E66B8C",bg:"#FCE4EC",tx:"#B8466A"},pos:{t:"Postres",c:"#7A1432",bg:"#F5E1E6",tx:"#7A1432"}};
 const filled=S.bocas.filter(b=>has(b.n)||has(b.c)||has(b.p));
@@ -452,11 +491,44 @@ $("sheet").innerHTML='<div class="page q">'+
 const page=$("sheet").querySelector(".page");const no=()=>page.scrollHeight>page.clientHeight+1;
 if(no())page.classList.add("c1");if(no())page.classList.add("c2");if(no())page.classList.add("c3");
 }
-function update(){const {tb,t}=totals();$("sum-boca").textContent=money(S.bocas.filter(b=>!esCaj(b)).reduce((a,b)=>a+num(b.p),0));$("sum-total").textContent=money(t);$("sum-igv").textContent=money(t-t/1.18);renderSheet();save();}
+/* Hoja rápida (29/11/2026): tarjeta corta con lo esencial */
+function renderRapida(){const t=totals().t;
+const jn=a=>a.filter(x=>has(x)).join(" · ");
+const filled=S.bocas.filter(b=>has(b.n)||has(b.c)||has(b.p));
+const esTem=b=>{if(b.g)return b.g==="tem";const pr=PRODS[String(b.n||"").trim().toLowerCase()];return !!(pr&&pr.g==="tem")};
+const hayT=["sabor","relleno","pisos","porciones","precioTorta"].some(k=>has(S[k]));
+const R=(d,s,c,p)=>'<div class="q-r"><span class="d">'+d+(s?'<span class="s">'+s+'</span>':'')+'</span><span class="n">'+c+'</span><span class="n">'+p+'</span></div>';
+let rows="";
+if(hayT){const m=String(S.pisos||"").match(/^(\d+) tortas · (.*)$/);const cant=m?m[1]:"1";const pisosTxt=m?m[2]:S.pisos;
+  rows+=R(has(S.sabor)?"Torta "+esc(S.sabor):"Torta",esc(jn([pisosTxt,S.porciones,has(S.relleno)?"relleno "+S.relleno:""])),cant,has(S.precioTorta)?money(num(S.precioTorta)):"S/")}
+filled.forEach(b=>{const cu=esTem(b)&&has(b.p)&&num(b.c)>0?money(num(b.p)/num(b.c))+" c/u":"";
+  rows+=R(has(b.n)?esc(b.n):"&nbsp;",cu,has(b.c)?esc(b.c):"",has(b.p)?money(num(b.p)):"S/")});
+if(!rows)rows=R("&nbsp;","","","S/")+R("&nbsp;","","","S/");
+const anyTot=has(S.precioTorta)||filled.some(b=>has(b.p))||has(S.delivery);
+const L1=(a,v,c)=>'<div class="q-l'+(c?" "+c:"")+'"><span>'+a+'</span><b>'+v+'</b></div>';
+let tl="";
+if(has(S.delivery)||has(S.descuento)){tl+=L1("Productos",money(num(S.precioTorta)+S.bocas.reduce((a,b)=>a+num(b.p),0)));
+  if(has(S.delivery))tl+=L1("Delivery",money(num(S.delivery)));
+  if(has(S.descuento))tl+=L1("Descuento","– "+money(num(S.descuento)))}
+const dg=!!S.igvDesglose&&anyTot,ip=igvParts(t);
+if(dg)tl+='<div class="q-sep"></div>'+L1("Valor de venta (sin IGV)",money(ip.base),"dg")+L1("IGV (18%)",money(ip.igv),"dg");
+const fe=v=>{if(!v)return"";const p=v.split("-");return p[2]+"/"+p[1]+"/"+p[0]};
+$("sheet").innerHTML='<div class="page q qr">'+
+'<div class="q-stripe"><i style="background:#D8334F"></i><i style="background:#EA7038"></i><i style="background:#E66B8C"></i><i style="background:#7A1432"></i></div>'+
+'<div class="q-head"><div class="q-lock"><img class="m" src="monograma.svg" alt=""><img class="w" src="'+WORD+'" alt="Dulzú, tortas y bocaditos"></div>'+
+'<div class="q-doc"><div class="q-tit">Cotización</div><div class="q-meta"><span>Fecha</span><b>'+fe(S.fecha)+'</b>'+(has(S.entrega)?'<span>Entrega</span><b>'+fe(S.entrega)+'</b>':"")+'<span class="q-val">Válida por 30 días</span></div></div></div>'+
+'<div class="q-para"><div class="q-lbl">Para</div><div class="q-nom">'+(has(S.nombre)?esc(S.nombre):"&nbsp;")+'</div>'+(has(S.whatsapp)?'<div class="q-con">WhatsApp '+esc(S.whatsapp)+'</div>':"")+'</div>'+
+'<div class="q-tab"><div class="q-th"><span>Detalle</span><span>Cant.</span><span>Precio</span></div>'+rows+'</div>'+
+'<div class="q-tot">'+tl+'<div class="q-t"><span>'+(dg?"Total a pagar":"Total")+'</span><b>'+(anyTot?money(t):"S/")+'</b></div><div class="q-igv">'+(dg?"Los importes del detalle incluyen IGV (18%)":"Incluye IGV (18%)")+'</div></div>'+
+'<div class="q-nota">Separa tu pedido con el 50% de adelanto; el saldo se cancela antes de la entrega.'+(has(S.obs)?'<br><b>Obs.:</b> '+esc(S.obs):"")+'</div>'+
+'<div class="q-pie"><span class="g">¡Gracias por endulzar tu celebración con nosotros!</span><img src="monograma.svg" alt=""></div></div>';
+}
+function update(){const {tb,t}=totals();$("sum-boca").textContent=money(S.bocas.filter(b=>!esCaj(b)).reduce((a,b)=>a+num(b.p),0));$("sum-total").textContent=money(t);$("sum-igv").textContent=money(t-t/1.18);renderSheet();save();if(typeof fit==="function"&&wrap)fit();}
 
 /* escala de la vista previa */
 const wrap=$("sheet-wrap"),sheet=$("sheet");
-function fit(){const w=wrap.clientWidth;sheet.style.transform=`scale(${w/sheet.offsetWidth})`}
+function fit(){const w=wrap.clientWidth,k=w/sheet.offsetWidth;sheet.style.transform=`scale(${k})`;
+  if(esRap()){wrap.style.aspectRatio="auto";wrap.style.height=Math.ceil(sheet.offsetHeight*k)+"px"}else{wrap.style.aspectRatio="";wrap.style.height=""}}
 new ResizeObserver(fit).observe(wrap);
 
 /* confirmaciones dentro de la página */
@@ -464,8 +536,8 @@ function ask(msg,label,fn){const slot=$("confirm-slot");slot.innerHTML="";const 
   d.innerHTML=`<span>${esc(msg)}</span><button type="button" class="primary">${esc(label)}</button><button type="button">Cancelar</button>`;
   const [ok,no]=d.querySelectorAll("button");ok.onclick=()=>{slot.innerHTML="";fn()};no.onclick=()=>{slot.innerHTML=""};slot.appendChild(d);ok.focus();}
 const isEmpty=()=>!["nombre","whatsapp","tematica","precioTorta","decoracion"].some(k=>has(S[k]))&&!S.bocas.some(b=>has(b.n)||has(b.p));
-$("btn-nueva").onclick=()=>ask("¿Borrar los datos y empezar una cotización nueva?","Sí, empezar de nuevo",()=>{S=blank();fillForm();update();$("status").textContent="Lista para una cotización nueva."});
-$("btn-ejemplo").onclick=()=>{const go=()=>{S=example();fillForm();update();$("status").textContent="Se cargó un ejemplo. Usa “Nueva cotización” para empezar la tuya."};isEmpty()?go():ask("El ejemplo reemplazará los datos que llenaste.","Cargar ejemplo",go)};
+$("btn-nueva").onclick=()=>ask("¿Borrar los datos y empezar una cotización nueva?","Sí, empezar de nuevo",()=>{S=Object.assign(blank(),{modo:S.modo});fillForm();update();$("status").textContent="Lista para una cotización nueva."});
+$("btn-ejemplo").onclick=()=>{const go=()=>{S=Object.assign(example(),{modo:S.modo});fillForm();update();$("status").textContent="Se cargó un ejemplo. Usa “Nueva cotización” para empezar la tuya."};isEmpty()?go():ask("El ejemplo reemplazará los datos que llenaste.","Cargar ejemplo",go)};
 
 /* descargas */
 let downloads=null;const st=$("status");
@@ -481,7 +553,8 @@ async function capture(){await document.fonts.ready;
 async function doSave(kind){if(!downloads){st.textContent="La descarga no está disponible en esta vista.";return}
   btns.forEach(b=>b.disabled=true);st.textContent="Generando archivo…";
   try{const c=await capture();let data;
-    if(kind==="pdf"){const pdf=new jspdf.jsPDF({orientation:"p",unit:"mm",format:"a4",compress:true});pdf.addImage(c.toDataURL("image/jpeg",0.95),"JPEG",0,0,210,297);data=pdf.output("blob");}
+    if(kind==="pdf"){const W=esRap()?140:210,H=esRap()?Math.round(c.height/c.width*W*10)/10:297;
+      const pdf=new jspdf.jsPDF({orientation:H>=W?"p":"l",unit:"mm",format:esRap()?[W,H]:"a4",compress:true});pdf.addImage(c.toDataURL("image/jpeg",0.95),"JPEG",0,0,W,H);data=pdf.output("blob");}
     else{data=await new Promise(r=>c.toBlob(r,"image/png"));}
     const r=await downloads.save({filename:fname(kind),data});st.textContent=r.status==="delivered"?"Archivo enviado.":"Archivo descargado: "+fname(kind);}
   catch(e){const code=e&&e.code;st.textContent=code==="declined"?"Descarga cancelada.":code==="rate_limited"?"Ya hay una descarga pendiente; confírmala o espera un momento.":"No se pudo generar el archivo: "+String(e&&e.message||e);}
