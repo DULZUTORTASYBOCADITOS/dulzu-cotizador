@@ -49,6 +49,9 @@ input,select,textarea{font:15px Jost,sans-serif;color:var(--ink);background:#FFF
 .drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;cursor:pointer;background:#FFFDF9}
 .drop b{font:400 18px Fraunces,serif;display:block}
 [hidden]{display:none!important}
+.vcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px;background:#FFFDF9}
+.vcard h3{font:400 18px Fraunces,serif;margin:0}.vcard .vsub{color:var(--muted);font-size:13px;margin:2px 0 10px}
+.vcard.hecha{opacity:.75}
 #items input,#items select{width:100%;min-width:0;padding:6px 8px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;background:#fff}
 #items td{vertical-align:top;padding:4px}
 #items .x{border:0;background:none;font-size:20px;line-height:1;color:var(--muted);cursor:pointer;padding:6px}
@@ -66,6 +69,7 @@ input,select,textarea{font:15px Jost,sans-serif;color:var(--ink);background:#FFF
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-t="resumen">Resumen</button>
     <button role="tab" aria-selected="false" data-t="compra">Registrar compra</button>
+    <button role="tab" aria-selected="false" data-t="venta">Registrar venta</button>
     <button role="tab" aria-selected="false" data-t="xml">Subir XML</button>
   </div>
 
@@ -129,6 +133,18 @@ input,select,textarea{font:15px Jost,sans-serif;color:var(--ink);background:#FFF
     </div>
   </section>
 
+  <!-- VENTAS: PDF o XML de SUNAT -->
+  <section id="t-venta" hidden>
+    <div class="card">
+      <h2>Ventas: tus boletas y facturas</h2>
+      <div class="drop" id="v-drop" tabindex="0"><b>Subir PDF o XML de SUNAT</b><span class="hint">Los que descargas de SUNAT al emitir. Puedes elegir varios a la vez.</span></div>
+      <input type="file" id="v-file" accept=".pdf,.xml,.zip,application/pdf,text/xml,application/xml,application/zip" multiple hidden>
+      <div id="v-msg"></div>
+      <div id="v-lista"></div>
+      <p class="hint">Con el <b>XML</b> la venta se registra al momento con los montos exactos. Con el <b>PDF</b> te muestro lo que leí para que lo revises y confirmes. Si una venta ya estaba registrada, no se duplica.</p>
+    </div>
+  </section>
+
   <!-- XML -->
   <section id="t-xml" hidden>
     <div class="card">
@@ -165,7 +181,7 @@ const run = (fn, ...args) => {
 // Pestañas
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['resumen', 'compra', 'xml'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t);
+  ['resumen', 'compra', 'venta', 'xml'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t);
 });
 
 // Resumen
@@ -311,7 +327,7 @@ function lienzo(im, max) {
   c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
   return c;
 }
-async function leerCodigo(im) {
+async function leerCodigo(im, LIM = 12000) {
   if ('BarcodeDetector' in window) {
     try {
       const bd = new BarcodeDetector({ formats: ['qr_code', 'pdf417'] });
@@ -320,7 +336,7 @@ async function leerCodigo(im) {
     } catch (e) { }
   }
   await cargarJsQR();
-  const t0 = Date.now(), LIM = 12000, W = im.naturalWidth, H = im.naturalHeight;
+  const t0 = Date.now(), W = im.naturalWidth, H = im.naturalHeight;
   const pausa = () => new Promise(ok => setTimeout(ok, 0));
   const probar = async (sx, sy, sw, sh, max) => {
     const s = Math.min(1, max / Math.max(sw, sh));
@@ -503,6 +519,246 @@ async function procesarComprobante(file) {
 $('foto').onchange = () => { const f = $('foto').files[0]; $('foto').value = ''; if (f) procesarComprobante(f); };
 $('foto-pdf').onchange = () => { const f = $('foto-pdf').files[0]; $('foto-pdf').value = ''; if (f) procesarComprobante(f); };
 $('pdf-btn').onclick = () => $('foto-pdf').click();
+
+// ===== Ventas: PDF o XML que descargas de SUNAT al emitir =====
+const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
+const TIPOS_V = { '03': 'Boleta', '01': 'Factura', '07': 'Nota de crédito', '08': 'Nota de débito' };
+const TDOC_V = [['', 'Sin documento'], ['1', 'DNI'], ['6', 'RUC'], ['4', 'Carné de extranjería'], ['7', 'Pasaporte']];
+const limpiaCli = v => { v = String(v || '').replace(/\s+/g, ' ').trim(); return /^[-–.\s0]*$/.test(v) || /^(clientes?\s+varios|varios|sin\s+nombre|p[uú]blico\s+en\s+general)$/i.test(v) ? '' : v; };
+const miRucV = () => (DATA && DATA.ruc) || '';
+let VENTAS = [];
+
+// Líneas de texto del PDF (agrupadas por altura y ordenadas de arriba abajo)
+async function pdfLineas(file) {
+  await cargarPdfJs();
+  let doc;
+  try { doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; }
+  catch (e) { throw new Error(e && e.name === 'PasswordException' ? 'El PDF tiene clave.' : 'No pude abrir el PDF.'); }
+  const L = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 3); p++) {
+    const tc = await (await doc.getPage(p)).getTextContent(), rows = [];
+    tc.items.forEach(it => {
+      const s = it.str; if (!s || !s.trim()) return;
+      const x = it.transform[4], y = it.transform[5];
+      let r = rows.find(r => Math.abs(r.y - y) < 2.5); if (!r) { r = { y, parts: [] }; rows.push(r); }
+      r.parts.push({ x, s: s.trim() });
+    });
+    rows.sort((a, b) => b.y - a.y).forEach(r => { r.parts.sort((a, b) => a.x - b.x); L.push({ y: r.y, pg: p, parts: r.parts, text: r.parts.map(q => q.s).join(' ').replace(/\s+/g, ' ') }); });
+  }
+  doc.destroy();
+  return L;
+}
+
+// Lee una boleta o factura de SUNAT desde el texto del PDF (misma lógica que la Boleta térmica, ampliada a facturas)
+function leerTextoVenta(L) {
+  const all = L.map(l => l.text).join('\n');
+  const amt = lab => { const m = new RegExp(lab + '\\s*:?\\s*(?:S\\/\\.?|PEN)?\\s*(-?[\\d,]+\\.\\d{2})(?!\\d|\\s*%)', 'i').exec(all); return m ? n(m[1]) : null; };
+  const out = { tipo: '', serie: '', fecha: '', ruc: '', cli: '', tdoc: '', ndoc: '', det: '', fuente: 'pdf' };
+  out.tipo = /NOTA\s+DE\s+CR[EÉ]DITO/i.test(all) ? '07' : /NOTA\s+DE\s+D[EÉ]BITO/i.test(all) ? '08' : /BOLETA\s+DE\s+VENTA/i.test(all) ? '03' : /FACTURA/i.test(all) ? '01' : '';
+  const sm = /\b([BEF][A-Z0-9]{3})\s*[-–]\s*0*(\d{1,8})\b/.exec(all); if (sm) out.serie = sm[1].toUpperCase() + '-' + sm[2];
+  if (!out.tipo && out.serie) out.tipo = /^(B|EB)/.test(out.serie) ? '03' : '01';
+  let fm = /Fecha\s+de\s+Emisi[oó]n\s*:?\s*(\d{2})[\/-](\d{2})[\/-](\d{4})/i.exec(all) || /\b(\d{2})\/(\d{2})\/(\d{4})\b/.exec(all);
+  if (fm) out.fecha = fm[3] + '-' + fm[2] + '-' + fm[1];
+  else { fm = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(all); if (fm) out.fecha = fm[0]; }
+  // Cliente: la etiqueta "Señor(es)/Cliente/Razón social" que viene después del recuadro del comprobante
+  const bi = Math.max(0, L.findIndex(l => /BOLETA\s+DE\s+VENTA|FACTURA|NOTA\s+DE/i.test(l.text)));
+  const LBL = /(?:Se[ñn]or\s*\(?\s*es\s*\)?|Adquiriente|Adquirente|Cliente|Nombre\s*(?:o\s*Raz[oó]n\s*Social)?|Raz[oó]n\s+Social(?:\s+del\s+cliente)?)\s*:?\s*/i;
+  const ci = L.findIndex((l, i) => i > bi && LBL.test(l.text) && !/R\.?U\.?C\.?\s*(?:N[°º.o]*)?\s*:?\s*\d{11}/i.test(l.text.split(LBL)[0] || ''));
+  if (ci >= 0) {
+    const corta = v => v.replace(/\s*(?:DNI|RUC|R\.U\.C\.?|C\.?E\.?|Doc[a-z.]*|Tipo\s+de\s+Doc|N[°º.o]*\s*Doc|Fecha|Direcci[oó]n|Moneda)\b.*$/i, '').replace(/^[:\s]+|[:\s]+$/g, '');
+    let v = corta(L[ci].text.replace(new RegExp('.*?' + LBL.source, 'i'), ''));
+    if (!limpiaCli(v) && L[ci + 1] && !LBL.test(L[ci + 1].text) && !/^(DNI|RUC|R\.U\.C|Doc)/i.test(L[ci + 1].text)) v = corta(L[ci + 1].text);
+    out.cli = limpiaCli(v);
+    const near = L.slice(ci, ci + 4).map(l => l.text).join(' ');
+    const dm = /\b(DNI|R\.?U\.?C\.?|C\.?E\.?|Doc[a-z.]*)(?![A-Za-zÁÉÍÓÚÑáéíóúñ])[^\d]{0,40}(\d{8,11})\b/i.exec(near);
+    if (dm) { out.ndoc = dm[2]; out.tdoc = dm[2].length === 11 ? '6' : /C\.?E/i.test(dm[1]) ? '4' : '1'; }
+  }
+  // Emisor: el primer RUC con etiqueta que no sea el del cliente
+  const re = /R\.?\s*U\.?\s*C\.?\s*(?:N[°º.o]*)?\s*:?\s*(\d{11})\b/gi; let m;
+  while ((m = re.exec(all))) { if (m[1] !== out.ndoc) { out.ruc = m[1]; break; } }
+  if (!out.ruc) out.ruc = ((all.match(/\b(?:10|15|16|17|20)\d{9}\b/g) || []).find(x => x !== out.ndoc)) || '';
+  // Productos (columnas del encabezado de la tabla)
+  const hi = L.findIndex(l => /Cantidad/i.test(l.text) && /Descripci/i.test(l.text)), items = [];
+  if (hi >= 0) {
+    const H = L.filter(l => l.pg === L[hi].pg && Math.abs(l.y - L[hi].y) <= 6).flatMap(l => l.parts);
+    const colX = re => { const p = H.find(p => re.test(p.s)); return p ? p.x : null; };
+    const cols = [['c', colX(/^Cantidad/i)], ['u', colX(/^Unidad/i)], ['cod', colX(/^C[oó]digo/i)], ['d', colX(/^Descripci/i)], ['vu', colX(/^Valor/i)], ['pu', colX(/^Precio/i)], ['x', colX(/^ICBPER|^Importe|^Total|^Descuento/i)]]
+      .filter(c => c[1] != null).sort((a, b) => a[1] - b[1]);
+    const colOf = x => { let k = cols[0][0]; for (const c of cols) if (x >= c[1] - 6) k = c[0]; return k; };
+    for (let i = hi + 1; i < L.length; i++) {
+      const l = L[i]; if (l.pg === L[hi].pg && Math.abs(l.y - L[hi].y) <= 6) continue;
+      if (/Otros\s+Cargos|Sub\s*Total|Importe\s+Total|Op\.?\s*Gravad|Valor\s+de\s+Venta|^SON\b|Anticipos|Total\s+a\s+Pagar/i.test(l.text)) break;
+      if (/Unidad\s+Medida|^Cantidad/i.test(l.text)) continue;
+      const row = {}; l.parts.forEach(p => { const k = colOf(p.x); row[k] = (row[k] ? row[k] + ' ' : '') + p.s; });
+      const c = n(row.c);
+      if (row.c && /^\d+([.,]\d+)?$/.test(row.c.trim()) && c > 0) items.push({ c, d: String(row.d || row.cod || '').trim() });
+      else if (items.length && row.d && !row.vu) items[items.length - 1].d += ' ' + row.d;
+    }
+  }
+  out.det = items.filter(i => i.d).map(i => (Number.isInteger(i.c) ? i.c : r2(i.c)) + ' × ' + i.d).join(' · ').slice(0, 250);
+  // Montos
+  const total = amt('Importe\\s+Total') ?? amt('Total\\s+a\\s+Pagar') ?? amt('Importe\\s+a\\s+Pagar') ?? amt('Total\\s+Venta') ?? amt('TOTAL');
+  const igv = amt('I\\.?G\\.?V\\.?(?:\\s*\\(?\\s*18(?:\\.0+)?\\s*%\\s*\\)?)?');
+  const og = amt('Op(?:eraci[oó]n)?(?:es)?\\.?\\s*Gravad[ao]s?'), oe = amt('Op(?:eraci[oó]n)?(?:es)?\\.?\\s*Exonerad[ao]s?'), oi = amt('Op(?:eraci[oó]n)?(?:es)?\\.?\\s*Inafect[ao]s?');
+  const vv = amt('Valor\\s+(?:de\\s+)?Venta(?!\\s+de\\s+Op)') ?? amt('Sub\\s*Total\\s+Ventas');
+  out.total = total || 0; out.igv = igv || 0;
+  return Object.assign(out, repartir(out.total, out.igv, og, oe, oi, vv));
+}
+
+// Reparte el total en gravado / exonerado / inafecto, de modo que sumen exacto con el IGV
+function repartir(total, igv, og, oe, oi, vv) {
+  const c = x => Math.round((x || 0) * 100);
+  if ((og || oe || oi) && Math.abs(c(og) + c(oe) + c(oi) + c(igv) - c(total)) <= 1) return { grav: og || 0, exo: oe || 0, ina: oi || 0, desglose: true };
+  if (igv > 0) {
+    const grav = vv && Math.abs(c(vv) + c(igv) - c(total)) <= 1 ? vv : r2(total - igv);
+    return { grav, exo: 0, ina: 0, desglose: !!vv };
+  }
+  return { grav: 0, exo: total, ina: 0, desglose: false, sinIgv: true };
+}
+
+// PDF escaneado (sin texto): QR de SUNAT y, si falta, lectura con IA
+async function leerPdfImagenVenta(file) {
+  const r = await pdfAImagen(file);
+  const out = { tipo: '', serie: '', fecha: '', ruc: '', cli: '', tdoc: '', ndoc: '', det: '', total: 0, igv: 0, fuente: 'imagen' };
+  const q = parsearQR(await leerCodigo(r.im, 6000) || '');
+  if (q) Object.assign(out, { tipo: q.tipo, serie: q.serie, fecha: q.fecha, ruc: q.ruc, ndoc: q.ndoc, tdoc: q.ndoc.length === 11 ? '6' : q.ndoc ? '1' : '', total: q.total, igv: q.igv, fuente: 'qr' });
+  try {
+    const ia = await run('apiLeerFoto', lienzo(r.im, 3400).toDataURL('image/jpeg', 0.85).split(',')[1]);
+    const d = (ia && ia.datos) || {};
+    if (!q) {
+      out.tipo = String(d.tipo || '').padStart(2, '0');
+      if (d.serie) out.serie = String(d.serie).toUpperCase().trim() + (d.numero ? '-' + String(d.numero).trim().replace(/^0+(?=\d)/, '') : '');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d.fecha || '')) out.fecha = d.fecha;
+      out.ruc = String(d.ruc_emisor || '').replace(/\D/g, ''); out.ndoc = String(d.doc_cliente || '').replace(/\D/g, '');
+      out.tdoc = out.ndoc.length === 11 ? '6' : out.ndoc ? '1' : '';
+      out.total = n(d.total); out.igv = n(d.igv); out.fuente = 'ia';
+    }
+    out.det = (d.items || []).map(i => (n(i.cantidad) || 1) + ' × ' + String(i.descripcion || '').trim()).filter(x => !/×\s*$/.test(x)).join(' · ').slice(0, 250);
+    return Object.assign(out, repartir(out.total, out.igv, n(d.op_gravada), n(d.op_exonerada), n(d.op_inafecta), null));
+  } catch (e) {
+    if (!q) throw new Error('El PDF no tiene texto y no pude leerlo con IA: ' + (e.message || e));
+    return Object.assign(out, repartir(out.total, out.igv, null, null, null, null));
+  }
+}
+
+async function leerPdfVenta(file) {
+  const L = await pdfLineas(file);
+  const v = L.length && L.some(l => /\d/.test(l.text)) ? leerTextoVenta(L) : await leerPdfImagenVenta(file);
+  v.archivo = file.name;
+  const yo = miRucV();
+  if (yo && v.ndoc === yo) v.problema = 'Este comprobante te lo emitieron a ti (es una compra de RUC ' + (v.ruc || '?') + '). Súbelo en «Registrar compra».';
+  else if (yo && v.ruc && v.ruc !== yo) v.problema = 'Este comprobante lo emitió el RUC ' + v.ruc + ', no tu RUC (' + yo + ').';
+  if (!v.ruc) v.ruc = yo;
+  return v;
+}
+
+// XML: revisa que lo hayas emitido tú antes de enviarlo
+function infoXml(texto) {
+  const d = new DOMParser().parseFromString(texto, 'application/xml'), r = d.documentElement;
+  if (!r || d.getElementsByTagName('parsererror').length) return null;
+  const hijo = (el, nm) => el ? [...el.children].find(c => c.localName === nm) : null;
+  const ruta = (el, p) => p.split('/').reduce((e, nm) => hijo(e, nm), el);
+  const t = (el, p) => { const e = ruta(el, p); return e ? e.textContent.trim() : ''; };
+  return { raiz: r.localName, serie: t(r, 'ID').toUpperCase(), emisor: t(r, 'AccountingSupplierParty/Party/PartyIdentification/ID').replace(/\D/g, '') || t(r, 'AccountingSupplierParty/CustomerAssignedAccountID').replace(/\D/g, '') };
+}
+
+const opts = (lista, val) => lista.map(([v, t]) => '<option value="' + v + '"' + (String(val) === v ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
+function pintarVentas() {
+  $('v-lista').innerHTML = VENTAS.map((v, i) => {
+    const id = k => 'v' + i + '-' + k;
+    const fuente = { pdf: 'Leído del texto del PDF', qr: 'Leído del código QR del PDF', ia: 'Leído con IA (PDF escaneado)', imagen: 'Leído del PDF escaneado' }[v.fuente] || '';
+    return '<div class="vcard' + (v.hecha ? ' hecha' : '') + '" data-v="' + i + '">' +
+      '<h3>' + esc(TIPOS_V[v.tipo] || 'Comprobante') + ' ' + esc(v.serie || '(sin serie)') + '</h3>' +
+      '<p class="vsub">' + esc(v.archivo) + ' · ' + esc(fuente) + '. Revisa antes de registrar.</p>' +
+      (v.problema ? '<div class="msg err" style="margin:0 0 10px">' + esc(v.problema) + '</div>' : '') +
+      '<div class="row"><label>Tipo<select id="' + id('tipo') + '">' + opts(Object.entries(TIPOS_V), v.tipo || '03') + '</select></label>' +
+      '<label>Fecha de emisión<input id="' + id('fecha') + '" type="date" value="' + esc(v.fecha) + '"></label></div>' +
+      '<div class="row"><label>Serie y número<input id="' + id('serie') + '" value="' + esc(v.serie) + '" placeholder="EB01-33"></label>' +
+      '<label>Cliente<input id="' + id('cli') + '" value="' + esc(v.cli) + '" placeholder="Clientes varios"></label></div>' +
+      '<div class="row"><label>Documento del cliente<select id="' + id('tdoc') + '">' + opts(TDOC_V, v.tdoc || '') + '</select></label>' +
+      '<label>N.º de documento<input id="' + id('ndoc') + '" inputmode="numeric" value="' + esc(v.ndoc) + '"></label></div>' +
+      '<div class="row"><label>Detalle<input id="' + id('det') + '" value="' + esc(v.det) + '" placeholder="Torta, bocaditos…"></label></div>' +
+      '<div class="row"><label>Op. gravada<input id="' + id('grav') + '" inputmode="decimal" value="' + r2(v.grav).toFixed(2) + '"></label>' +
+      '<label>Op. exonerada<input id="' + id('exo') + '" inputmode="decimal" value="' + r2(v.exo).toFixed(2) + '"></label>' +
+      '<label>Op. inafecta<input id="' + id('ina') + '" inputmode="decimal" value="' + r2(v.ina).toFixed(2) + '"></label>' +
+      '<label>IGV<input id="' + id('igv') + '" inputmode="decimal" value="' + r2(v.igv).toFixed(2) + '"></label></div>' +
+      (v.sinIgv ? '<p class="hint" style="margin:-4px 0 10px">El comprobante no tiene IGV: lo puse como <b>exonerado</b>. Si es inafecto, pasa el monto a la casilla de inafecta.</p>' : '') +
+      '<div class="calc" id="' + id('calc') + '"></div>' +
+      '<button class="btn" type="button" data-reg="' + i + '"' + (v.hecha || v.problema ? ' disabled' : '') + '>' + (v.hecha ? 'Registrada' : 'Registrar venta') + '</button>' +
+      '<div id="' + id('msg') + '">' + (v.msg || '') + '</div></div>';
+  }).join('');
+  VENTAS.forEach((v, i) => cuadreVenta(i));
+}
+function datosCard(i) {
+  const g = k => $('v' + i + '-' + k).value.trim();
+  return { tipo: g('tipo'), fecha: g('fecha'), serie: g('serie').toUpperCase().replace(/\s+/g, ''), cli: g('cli'), tdoc: g('tdoc'), ndoc: g('ndoc').replace(/\D/g, ''), det: g('det'),
+    grav: r2(n(g('grav'))), exo: r2(n(g('exo'))), ina: r2(n(g('ina'))), igv: r2(n(g('igv'))) };
+}
+function cuadreVenta(i) {
+  const v = VENTAS[i], d = datosCard(i), suma = r2(d.grav + d.exo + d.ina + d.igv), dif = Math.round(Math.abs(suma - v.total) * 100);
+  $('v' + i + '-calc').innerHTML = 'Suma S/ ' + f2(suma) + ' · Total del comprobante <b>S/ ' + f2(v.total) + '</b><br>' +
+    (!v.total ? '<span style="color:var(--warn)">No encontré el total en el PDF: revisa los montos con el comprobante.</span>' : dif <= 1 ? '<span style="color:var(--ok)">Cuadra con el total.</span>' : '<span style="color:var(--warn)">No cuadra con el total (diferencia S/ ' + f2(dif / 100) + ').</span>');
+}
+$('v-lista').addEventListener('input', e => { const c = e.target.closest('[data-v]'); if (c) cuadreVenta(+c.dataset.v); });
+$('v-lista').addEventListener('click', async e => {
+  const b = e.target.closest('[data-reg]'); if (!b) return;
+  const i = +b.dataset.reg, v = VENTAS[i], d = datosCard(i), box = $('v' + i + '-msg');
+  const err = t => { box.innerHTML = '<div class="msg err">' + esc(t) + '</div>'; };
+  if (!d.serie || !/^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) return err('Completa la serie y número y la fecha.');
+  const total = v.total || r2(d.grav + d.exo + d.ina + d.igv);
+  if (!total) return err('Falta el total de la venta.');
+  if (Math.abs(Math.round((d.grav + d.exo + d.ina + d.igv) * 100) - Math.round(total * 100)) > 1) return err('Los montos no suman el total del comprobante (S/ ' + f2(total) + '). Corrígelos antes de registrar.');
+  if (d.tipo === '01' && !/^\d{11}$/.test(d.ndoc)) return err('Una factura necesita el RUC del cliente (11 dígitos).');
+  if (!REGP.url) return err('Falta el enlace del Registro. Abre el Inicio de la app con internet para descargarlo.');
+  b.disabled = true; box.innerHTML = '<div class="msg">Registrando…</div>';
+  try {
+    const body = { k: K, ruc: v.ruc || miRucV(), tipo: d.tipo, serie: d.serie, fecha: d.fecha, cli: d.cli || 'Clientes varios', tdoc: d.ndoc ? d.tdoc : '', ndoc: d.ndoc, det: d.det,
+      grav: d.grav, exo: d.exo, ina: d.ina, igv: d.igv, total: total };
+    const r = await fetch(REGP.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(x => x.json(), () => { throw new Error('Sin conexión con Google. Revisa tu internet e inténtalo otra vez.'); });
+    if (!r || !r.ok) throw new Error((r && (r.msg || r.error)) || 'Error del servidor');
+    Object.assign(v, d, { hecha: true, msg: '<div class="msg ' + (r.dup ? 'err' : 'ok') + '">' + esc(r.dup ? 'Esta venta ya estaba registrada: ' + r.msg : r.msg) + '</div>' });
+    pintarVentas(); cargar();
+  } catch (x) { b.disabled = false; err(x.message || x); }
+});
+
+$('v-drop').onclick = () => $('v-file').click();
+$('v-drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('v-file').click(); } };
+$('v-file').onchange = async () => {
+  const files = [...$('v-file').files]; $('v-file').value = ''; if (!files.length) return;
+  const box = $('v-msg'), msgs = [], base = f => f.name.replace(/\.[^.]+$/, '').toLowerCase();
+  box.innerHTML = '<div class="msg">Leyendo ' + files.length + ' archivo(s)…</div>';
+  if (!DATA) { try { await new Promise(ok => { const t = setInterval(() => { if (DATA) { clearInterval(t); ok(); } }, 200); setTimeout(() => { clearInterval(t); ok(); }, 8000); }); } catch (e) { } }
+  const yo = miRucV(), xmls = files.filter(f => /\.(xml|zip)$/i.test(f.name) || /xml|zip/.test(f.type)), pdfs = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+  const conXml = new Set(xmls.map(base)), seriesXml = new Set(), enviar = [];
+  for (const f of xmls) {
+    if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) { enviar.push(f); continue; }
+    const info = infoXml(await f.text());
+    if (!info || !/^(Invoice|CreditNote|DebitNote)$/.test(info.raiz)) { msgs.push('<div class="msg err">✗ ' + esc(f.name) + ': no es un comprobante electrónico de SUNAT.</div>'); continue; }
+    if (yo && info.emisor && info.emisor !== yo) { msgs.push('<div class="msg err">✗ ' + esc(f.name) + ': lo emitió el RUC ' + esc(info.emisor) + ', no tú. Si es una compra, súbelo en «Subir XML».</div>'); continue; }
+    seriesXml.add(info.serie); enviar.push(f);
+  }
+  if (enviar.length) {
+    try {
+      const arr = await Promise.all(enviar.map(async f => ({ nombre: f.name, tipo: f.type, b64: await leerB64(f) })));
+      (await run('apiSubirArchivos', arr)).forEach(r => msgs.push('<div class="msg ' + (r.ok && !r.dup ? 'ok' : 'err') + '">' + (r.ok ? (r.dup ? '• ' : '✓ ') : '✗ ') + esc(r.msg) + '</div>'));
+    } catch (e) { msgs.push('<div class="msg err">' + esc(e.message || e) + '</div>'); }
+  }
+  const nuevas = [];
+  for (const f of pdfs) {
+    if (conXml.has(base(f))) { msgs.push('<div class="msg">• ' + esc(f.name) + ': usé su XML, que trae los montos exactos.</div>'); continue; }
+    box.innerHTML = msgs.join('') + '<div class="msg">Leyendo ' + esc(f.name) + '…</div>';
+    try {
+      const v = await leerPdfVenta(f);
+      if (v.serie && seriesXml.has(v.serie)) { msgs.push('<div class="msg">• ' + esc(f.name) + ': ya lo registré con su XML.</div>'); continue; }
+      nuevas.push(v);
+    } catch (e) { msgs.push('<div class="msg err">✗ ' + esc(f.name) + ': ' + esc(e.message || e) + '</div>'); }
+  }
+  VENTAS = nuevas.concat(VENTAS.filter(v => !v.hecha));
+  box.innerHTML = msgs.join('');
+  pintarVentas();
+  if (enviar.length) cargar();
+};
 
 cargar();
 </script>
