@@ -86,8 +86,10 @@ input,select,textarea{font:15px Jost,sans-serif;color:var(--ink);background:#FFF
   <section id="t-compra" hidden>
     <div class="card">
       <h2>Compra de insumos</h2>
-      <div class="drop" id="foto-drop" tabindex="0" style="margin-bottom:12px"><b>Tomar foto de la factura</b><span class="hint">Leo el QR y, con IA, el proveedor y cada producto. Tú solo revisas y registras.</span></div>
+      <div class="drop" id="foto-drop" tabindex="0" style="margin-bottom:8px"><b>Tomar foto de la factura</b><span class="hint">Leo el QR y, con IA, el proveedor y cada producto. Tú solo revisas y registras.</span></div>
+      <button class="btn sec" id="pdf-btn" type="button" style="width:100%;margin-bottom:12px">Subir PDF o imagen guardada</button>
       <input type="file" id="foto" accept="image/*" capture="environment" hidden>
+      <input type="file" id="foto-pdf" accept="application/pdf,.pdf,image/*" hidden>
       <div id="f-msg"></div><div id="f-ia" style="margin-bottom:10px"></div>
       <div class="row">
         <label>Tipo
@@ -135,6 +137,7 @@ input,select,textarea{font:15px Jost,sans-serif;color:var(--ink);background:#FFF
       <input type="file" id="file" accept=".xml,.zip" multiple hidden>
       <div id="x-msg"></div>
       <p class="hint">El sistema reconoce solo si es venta (emitida por tu RUC) o compra (emitida a tu RUC). Si un comprobante ya estaba registrado, no se duplica.</p>
+      <p class="hint">¿Solo tienes el PDF? Súbelo en <b>Registrar compra › Subir PDF o imagen guardada</b>.</p>
       <button class="btn sec" id="importar" style="margin-top:10px">Revisar carpeta de Drive y Gmail ahora</button>
     </div>
   </section>
@@ -220,13 +223,14 @@ $('guardar').onclick = () => {
   const box = $('c-msg');
   if (!f.fecha || !f.serie) { box.innerHTML = '<div class="msg err">Completa la fecha y la serie y número.</div>'; return; }
   if (f.tipo === '01' && !/^\d{11}$/.test(f.ruc)) { box.innerHTML = '<div class="msg err">El RUC del proveedor debe tener 11 dígitos.</div>'; return; }
+  if (f.tipo === '01' && !f.prov) { box.innerHTML = '<div class="msg err">Escribe el nombre del proveedor.</div>'; return; }
   if (ITEMS.length && Math.abs(Math.round(ITEMS.reduce((s, x) => s + x.sub, 0) * 100) - Math.round(totalActual() * 100)) > 2) { box.innerHTML = '<div class="msg err">Los productos no suman el total de la factura (se acepta hasta S/ 0.02 de diferencia por redondeo). Corrigelos o quitalos con la X antes de registrar.</div>'; return; }
   $('guardar').disabled = true; box.innerHTML = '<div class="msg">Guardando…</div>';
   run('apiRegistrarCompra', f).then(r => {
     box.innerHTML = `<div class="msg ${r.dup ? 'err' : 'ok'}">${esc(r.msg)}</div>`;
     if (!r.dup && ITEMS.length) { const it = ITEMS.map(x => ({ desc: x.desc, cant: x.cant, unidad: x.unidad, sub: x.sub, afect: x.afect })); ITEMS = []; pintarItems(); $('f-ia').innerHTML = ''; run('apiGuardarItemsFoto', { tipo: f.tipo, fecha: f.fecha, serie: f.serie, ruc: f.ruc, prov: f.prov, items: it }).catch(() => { }); }
     if (!r.dup && FOTO) { const b = FOTO; FOTO = null; $('f-msg').innerHTML = ''; run('apiGuardarFoto', b, f.fecha + ' ' + f.serie).catch(() => { }); }
-    if (!r.dup) ['c-serie', 'c-total', 'c-base', 'c-nog', 'c-igv', 'c-det'].forEach(id => $(id).value = '');
+    if (!r.dup) ['c-serie', 'c-ruc', 'c-prov', 'c-total', 'c-base', 'c-nog', 'c-igv', 'c-det'].forEach(id => $(id).value = '');
     calcular(); cargar();
   }).catch(e => box.innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`).finally(() => $('guardar').disabled = false);
 };
@@ -266,6 +270,40 @@ const abrirImg = file => new Promise((ok, ko) => {
   im.onload = () => ok(im); im.onerror = () => ko(new Error('No pude abrir la imagen.'));
   im.src = URL.createObjectURL(file);
 });
+// PDF de factura → imagen (hasta 3 páginas, una debajo de otra) para reutilizar el QR y la IA
+const PDFJS = 'https:' + String.fromCharCode(47, 47) + 'cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+const cargarPdfJs = () => window.pdfjsLib ? Promise.resolve() : new Promise((ok, ko) => {
+  const s = document.createElement('script');
+  s.src = PDFJS + 'pdf.min.js';
+  s.onload = () => { if (!window.pdfjsLib) return ko(new Error('No se pudo cargar el lector de PDF.')); window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(); };
+  s.onerror = () => ko(new Error('No se pudo cargar el lector de PDF. Revisa tu conexión.'));
+  document.head.appendChild(s);
+});
+const esPdf = f => /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
+async function pdfAImagen(file) {
+  await cargarPdfJs();
+  let doc;
+  try { doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; }
+  catch (e) { throw new Error(e && e.name === 'PasswordException' ? 'El PDF tiene clave. Ábrelo, toma una captura de pantalla y súbela como imagen.' : 'No pude abrir el PDF. Descárgalo otra vez y vuelve a intentarlo.'); }
+  const total = doc.numPages, pags = [];
+  for (let i = 1; i <= Math.min(total, 3); i++) pags.push(await doc.getPage(i));
+  const vps = pags.map(p => p.getViewport({ scale: 1 }));
+  const ancho = Math.max(...vps.map(v => v.width)), alto = vps.reduce((t, v) => t + v.height, 0);
+  const s = Math.min(1700 / ancho, 5000 / alto, 6);
+  const W = Math.round(ancho * s), H = vps.reduce((t, v) => t + Math.round(v.height * s), 0) + (pags.length - 1) * 10;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  let y = 0;
+  for (const p of pags) {
+    const vp = p.getViewport({ scale: s }), pc = document.createElement('canvas');
+    pc.width = Math.round(vp.width); pc.height = Math.round(vp.height);
+    await p.render({ canvasContext: pc.getContext('2d'), viewport: vp }).promise;
+    g.drawImage(pc, Math.round((W - pc.width) / 2), y); y += pc.height + 10;
+  }
+  doc.destroy();
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  return { im: await abrirImg(blob), total: total };
+}
 function lienzo(im, max) {
   const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
   const c = document.createElement('canvas');
@@ -325,6 +363,15 @@ function parsearQR(txt) {
     igv: n(p[4]), total: n(p[5]), fecha: fecha, ndoc: (p[8] || '').replace(/\D/g, '') };
 }
 const setModo = v => { document.querySelector('input[name=modo][value=' + v + ']').checked = true; };
+// Proveedor: manda el nombre ya registrado para ese RUC; si el RUC es nuevo, queda el que leyó la IA
+let PROV_SEQ = 0;
+function ponerProveedor(nombreIA) {
+  const ruc = $('c-ruc').value.replace(/\D/g, ''), sec = ++PROV_SEQ;
+  if (nombreIA && !$('c-prov').value) $('c-prov').value = String(nombreIA).trim();
+  if (ruc.length !== 11) return;
+  run('apiProveedor', ruc).then(nom => { if (nom && sec === PROV_SEQ && $('c-ruc').value.replace(/\D/g, '') === ruc) $('c-prov').value = nom; }).catch(() => { });
+}
+$('c-ruc').addEventListener('change', () => ponerProveedor());
 function aplicarQR(d) {
   if ([...$('c-tipo').options].some(o => o.value === d.tipo)) $('c-tipo').value = d.tipo;
   if (d.fecha) $('c-fecha').value = d.fecha;
@@ -413,7 +460,7 @@ async function leerConIA(tieneQR) {
     }
     const d = r.datos || {};
     let fino = false; if (!tieneQR) aplicarIA(d); else fino = afinarConIA(d);
-    if (!$('c-prov').value && d.razon_social_emisor) $('c-prov').value = d.razon_social_emisor;
+    ponerProveedor(d.razon_social_emisor);
     ITEMS = iaAItems(d);
     if (!$('c-det').value && ITEMS.length) $('c-det').value = ITEMS.map(x => x.desc).join(', ').slice(0, 200);
     calcular(); pintarItems();
@@ -422,14 +469,21 @@ async function leerConIA(tieneQR) {
   } catch (e) { box.innerHTML = '<div class="msg err">' + esc(e.message || e) + '</div>'; }
 }
 
-$('foto').onchange = async () => {
-  const file = $('foto').files[0]; $('foto').value = '';
-  if (!file) return;
-  const box = $('f-msg'); box.innerHTML = '<div class="scan"><div class="scan-doc qr"><b></b></div><div class="scan-t"><span class="on">Buscando el codigo QR de la factura...</span></div></div>';
-  $('f-ia').innerHTML = ''; ITEMS = []; pintarItems();
+async function procesarComprobante(file) {
+  const pdf = esPdf(file), box = $('f-msg');
+  const escaneo = t => '<div class="scan"><div class="scan-doc qr"><b></b></div><div class="scan-t"><span class="on">' + t + '</span></div></div>';
+  box.innerHTML = escaneo(pdf ? 'Abriendo el PDF...' : 'Buscando el codigo QR de la factura...');
+  $('f-ia').innerHTML = ''; ITEMS = []; pintarItems(); FOTO = null;
+  // Comprobante nuevo: no arrastrar serie, RUC, proveedor ni detalle del anterior
+  ['c-serie', 'c-ruc', 'c-prov', 'c-det'].forEach(id => $(id).value = '');
   try {
-    const im = await abrirImg(file);
-    FOTO = lienzo(im, 2000).toDataURL('image/jpeg', 0.85).split(',')[1];
+    let im, aviso = '';
+    if (pdf) {
+      const r = await pdfAImagen(file); im = r.im;
+      if (r.total > 3) aviso = '<div class="msg err">El PDF tiene ' + r.total + ' páginas: leí solo las 3 primeras. Revisa que estén todos los productos.</div>';
+      box.innerHTML = escaneo('Buscando el codigo QR de la factura...');
+    } else im = await abrirImg(file);
+    FOTO = lienzo(im, pdf ? 3400 : 2000).toDataURL('image/jpeg', 0.85).split(',')[1];
     const txt = await leerCodigo(im);
     const d = txt ? parsearQR(txt) : null;
     if (d) {
@@ -438,15 +492,17 @@ $('foto').onchange = async () => {
       if (d.tipo === '03') avisos.push('Es una boleta: no da crédito fiscal. Pide factura con tu RUC.');
       if (d.ndoc && DATA && DATA.ruc && d.ndoc !== DATA.ruc) avisos.push('Está emitida al documento ' + d.ndoc + ', no a tu RUC: no dará crédito fiscal.');
       box.innerHTML = '<div class="msg ok">QR leído: ' + esc(d.serie) + ' · Total S/ ' + f2(d.total) + ' · IGV S/ ' + f2(d.igv) + ' (total e IGV exactos del QR).</div>' +
-        avisos.map(a => '<div class="msg err">' + esc(a) + '</div>').join('');
-      $('c-prov').value = '';
-      run('apiProveedor', d.ruc).then(nom => { if (nom) $('c-prov').value = nom; }).catch(() => { });
+        avisos.map(a => '<div class="msg err">' + esc(a) + '</div>').join('') + aviso;
+      ponerProveedor();
     } else {
-      box.innerHTML = '<div class="msg">No encontré el QR: la IA leerá también los datos y montos del comprobante (revísalos).</div>';
+      box.innerHTML = '<div class="msg">No encontré el QR: la IA leerá también los datos y montos del comprobante (revísalos).</div>' + aviso;
     }
     leerConIA(!!d);
   } catch (e) { box.innerHTML = '<div class="msg err">' + esc(e.message || e) + '</div>'; }
-};
+}
+$('foto').onchange = () => { const f = $('foto').files[0]; $('foto').value = ''; if (f) procesarComprobante(f); };
+$('foto-pdf').onchange = () => { const f = $('foto-pdf').files[0]; $('foto-pdf').value = ''; if (f) procesarComprobante(f); };
+$('pdf-btn').onclick = () => $('foto-pdf').click();
 
 cargar();
 </script>
