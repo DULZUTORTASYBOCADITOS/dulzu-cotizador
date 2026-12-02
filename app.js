@@ -1134,7 +1134,8 @@
     carta: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#E66B8C" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
     dashboard: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#1F6B3A" stroke-width="2" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>',
     registro: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#7A1432" stroke-width="2" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg>',
-    hojas: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6F5036" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>'
+    hojas: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6F5036" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>',
+    calculadora: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#C85A26" stroke-width="2" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8.5 6.5h7v3h-7z"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01" stroke-width="2.6" stroke-linecap="round"/></svg>'
   };
   function htmlInicio() {
     var T = [['cotizar', 'f coral', 'Cotizar', 'Torta y bocaditos'], ['boleta', 'f vino', 'Boleta', 'Registrar una venta'],
@@ -1144,6 +1145,7 @@
       T.map(function (t) {
         return '<button type="button" class="card ' + t[1] + '" data-a="ir" data-v="' + t[0] + '"><span class="ic">' + ICONOS[t[0]] + '</span><span><b>' + t[2] + '</b><small>' + t[3] + '</small></span></button>';
       }).join('') +
+      '<button type="button" class="card s ancha" data-a="ir" data-v="calculadora"><span class="ic">' + ICONOS.calculadora + '</span><span><b>Calculadora SUNAT</b><small>Valor sin IGV para emitir boletas y facturas</small></span></button>' +
       '<button type="button" class="card s ancha" data-a="ir" data-v="hojas"><span class="ic">' + ICONOS.hojas + '</span><span><b>Hojas de cálculo</b><small>Maestro, costos y registro</small></span></button></div>';
   }
   // ---------- Hoja de cotización para el cliente (hoja.html, dentro de la app) ----------
@@ -1202,6 +1204,7 @@
     if (v === 'carta') { location.href = 'carta.html'; return; }
     if (v === 'dashboard') { location.href = 'dashboard.html'; return; }
     if (v === 'registro') { location.href = 'registro.html'; return; }
+    if (v === 'calculadora') { location.href = 'calculadora.html'; return; }
     var e = (CAT && CAT.enlaces) || {};
     if (v === 'hojas') {
       if (!e.hojas) { toast('Cargando enlaces… intenta en unos segundos'); return; }

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculadora SUNAT · Dulzú</title>
+<link rel="icon" href="monograma.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+:root{--ink:#3F2B26;--muted:#6F5036;--line:#EADBCF;--vino:#7A1432;--coral:#D8334F;--crema:#FBF4E8;--ok:#2E6B3F;--okbg:#E4F1E6;--warn:#8A4B06;--warnbg:#FCEBD4}
+*{box-sizing:border-box}
+body{margin:0}
+.wrap{max-width:640px;margin:0 auto;padding:14px 16px 48px}
+.intro{color:var(--muted);font-size:15px;line-height:1.45;margin:2px 0 14px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px;background:#fff}
+.lbl{display:block;font-size:14px;font-weight:500;color:var(--muted);margin:0 0 6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.seg:last-child{margin-bottom:0}
+.seg button{flex:1 1 0;min-width:0;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;min-height:44px;font:500 15px Jost,system-ui,sans-serif;cursor:pointer;padding:0 8px}
+.dz .seg button.primary{background:var(--vino);border-color:var(--vino);color:#fff}
+.item{border:1px solid var(--line);border-radius:16px;padding:12px 14px 14px;margin-bottom:12px;background:#fff}
+.item-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.item-top b{font:400 18px Fraunces,Georgia,serif;color:var(--vino)}
+.dz .quitar{border:0;background:none;color:var(--muted)!important;font:500 14px Jost,sans-serif;min-height:36px!important;padding:0 6px;cursor:pointer}
+.dos{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:10px;margin-bottom:10px}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;color:var(--muted)}
+label.f input{width:100%;font:16px Jost,system-ui,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 14px;background:#fff}
+.money{position:relative}.money span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:16px;pointer-events:none}
+.money input{padding-left:38px!important}
+.out{margin-top:12px;background:var(--crema);border-radius:14px;padding:12px 14px}
+.out small{display:block;color:var(--muted);font-size:13px}
+.vu{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px}
+.vu strong{font:500 30px Fraunces,Georgia,serif;color:var(--vino);font-variant-numeric:tabular-nums;letter-spacing:.01em;word-break:break-all}
+.copiar{border:0;background:var(--vino);color:#fff;border-radius:12px;min-height:44px;padding:0 16px;font:500 15px Jost,sans-serif;cursor:pointer;flex:none}
+.dz button.copiar.ok{background:var(--ok);border-color:var(--ok)}
+.out .vacio{color:var(--muted);font-size:15px;margin:6px 0}
+.aviso{margin-top:8px;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.4;background:var(--warnbg);color:var(--warn)}
+.btn2{display:block;width:100%;border:1px solid var(--vino);background:#fff;color:var(--vino);border-radius:14px;min-height:48px;font:500 15px Jost,sans-serif;cursor:pointer;margin-bottom:12px}
+.res h2{font:400 20px Fraunces,Georgia,serif;color:var(--vino);margin:0 0 8px}
+.res dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0;font-variant-numeric:tabular-nums}
+.res dt{color:var(--muted)}.res dd{margin:0;text-align:right}
+.res .tot{font-weight:600;color:var(--ink);font-size:18px;border-top:1px solid var(--line);padding-top:8px}
+.chk{margin-top:10px;border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.4}
+.chk.ok{background:var(--okbg);color:var(--ok)}.chk.bad{background:var(--warnbg);color:var(--warn)}
+.hint{color:var(--muted);font-size:13.5px;line-height:1.45;margin:4px 2px 0}
+.dz .limpiar{border:0;background:none;color:var(--muted)!important;text-decoration:underline;font:500 14px Jost,sans-serif;cursor:pointer;margin:6px auto 0;display:block;min-height:40px!important}
+</style>
+</head>
+<body class="dz">
+<header class="dz-top"><div class="dz-top-in"><a class="dz-atras" href="./" aria-label="Volver al inicio"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a><img src="monograma.svg" alt="Dulzú" width="48" height="48"><h1 class="dz-tit">Calculadora SUNAT</h1></div></header>
+<main class="wrap">
+  <p class="intro">Escribe lo que cobras, con IGV incluido. Te doy el <b>Valor Unitario</b> sin IGV para pegarlo en el emisor de boletas y facturas de SUNAT, y el total sale exacto.</p>
+
+  <div class="card">
+    <span class="lbl">IGV (igual que en SUNAT)</span>
+    <div class="seg" id="tasa"><button type="button" data-v="180">18 %</button><button type="button" data-v="105">10.5 %</button></div>
+    <span class="lbl">Afectación</span>
+    <div class="seg" id="afec"><button type="button" data-v="gravado">Gravado</button><button type="button" data-v="exonerado">Exonerado</button><button type="button" data-v="inafecto">Inafecto</button></div>
+    <span class="lbl">El precio que escribo es</span>
+    <div class="seg" id="modo"><button type="button" data-v="total">Total del ítem</button><button type="button" data-v="unidad">Por unidad</button></div>
+  </div>
+
+  <div id="calc-items"></div>
+  <button type="button" class="btn2" id="add">+ Agregar ítem</button>
+
+  <div class="card res" id="res"></div>
+
+  <p class="hint">En SUNAT, en «Nuevo Ítem»: pon la misma <b>Cantidad</b>, pega el <b>Valor Unitario</b> y marca el mismo IGV y afectación. El «Importe Total del Ítem» debe salir igual al precio que escribiste aquí.</p>
+  <button type="button" class="limpiar x" id="limpiar">Empezar de nuevo</button>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var f2 = function (c) { return (Number(c) / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var num = function (v) { var s = String(v == null ? '' : v).replace(/\s|S\/|s\//g, ''); if (s.indexOf(',') >= 0 && s.indexOf('.') < 0) s = s.replace(',', '.'); else s = s.replace(/,/g, ''); var x = parseFloat(s); return isNaN(x) ? 0 : x; };
+
+  // ---------- Estado (se guarda en el teléfono) ----------
+  var CLAVE = 'dz_calc_sunat';
+  var S = { tasa: '180', afec: 'gravado', modo: 'total', items: [{ d: '', q: '1', p: '' }] };
+  try { var g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (g && g.items && g.items.length) S = g; } catch (e) { }
+  function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { } }
+
+  // ---------- Cálculo con el mismo redondeo que SUNAT ----------
+  // v: valor unitario en diezmilésimos (4 decimales) · q: cantidad en milésimos · rate: IGV en milésimos (180 = 18 %)
+  // L = v·q en 1e-7 soles. Se revisan las dos formas en que SUNAT puede redondear:
+  //   A) Importe total = redondeo(L × (1 + IGV))
+  //   B) Op. gravada + IGV = redondeo(L) + redondeo(L × IGV)
+  // Si A y B dan el mismo total, SUNAT no agrega "monto de redondeo".
+  function red(x, unidad) { var c = x / unidad, r = x % unidad, mitad = unidad / 2n; return [r >= mitad ? c + 1n : c, r === mitad]; }
+  function evalua(v, q, rate) {
+    var L = v * q, a = red(L, 100000n), b = red(L * rate, 100000000n), c = red(L * (1000n + rate), 100000000n);
+    return { L: L, base: a[0], igv: b[0], tot: c[0], empate: a[1] || b[1] || c[1] };
+  }
+  // Lista de valores unitarios que dan el total pedido: primero los que cuadran sin redondeo y con menos decimales
+  function candidatos(pc, q, rate) {
+    var exacto = Number(pc) * 1e8 / (Number(q) * (1000 + Number(rate))), ab = [], soloA = [];
+    [[100, 2], [10, 3], [1, 4]].forEach(function (pd) {
+      var paso = pd[0], c0 = Math.round(exacto / paso) * paso, lista = [];
+      for (var k = -60; k <= 60; k++) lista.push(c0 + k * paso);
+      lista.sort(function (a, b) { return Math.abs(a - exacto) - Math.abs(b - exacto); });
+      lista.forEach(function (v) {
+        if (v <= 0) return;
+        var e = evalua(BigInt(v), q, rate);
+        if (e.tot !== pc) return;
+        var c = { v: v, dec: pd[1], e: e };
+        if (e.base + e.igv === pc && !e.empate) { if (!ab.some(function (x) { return x.v === v; })) ab.push(c); }
+        else if (pd[1] === 4) soloA.push(c);
+      });
+    });
+    return { ab: ab, soloA: soloA };
+  }
+  function textoVU(v, dec) {
+    var s = (v / 1e4).toFixed(4);
+    if (dec < 4) s = (v / 1e4).toFixed(dec);
+    return s;
+  }
+
+  function calcular() {
+    var rate = S.afec === 'gravado' ? BigInt(S.tasa) : 0n, filas = [];
+    S.items.forEach(function (it, i) {
+      var q = num(it.q), p = num(it.p), qm = Math.round(q * 1000);
+      var pc = S.modo === 'unidad' ? Math.round(p * q * 100) : Math.round(p * 100);
+      var f = { i: i, q: q, pc: pc, ok: false };
+      if (qm > 0 && pc > 0) {
+        var c = candidatos(BigInt(pc), BigInt(qm), rate);
+        f.lista = c.ab.length ? c.ab : c.soloA;
+        f.redondeo = !c.ab.length;
+        f.elegido = 0;
+        f.ok = f.lista.length > 0;
+        f.qm = BigInt(qm);
+        if (f.redondeo && qm !== 1000) {
+          var uno = candidatos(BigInt(pc), 1000n, rate).ab[0];
+          if (uno) f.alt = uno;
+        }
+      }
+      filas.push(f);
+    });
+    // Revisa el total de la boleta completa; si hace falta, prueba otros valores en los ítems
+    var validas = filas.filter(function (f) { return f.ok; });
+    function totales() {
+      var L = 0n, sb = 0n, si = 0n, P = 0n;
+      validas.forEach(function (f) { var e = f.lista[f.elegido].e; L += e.L; sb += e.base; si += e.igv; P += BigInt(f.pc); });
+      var a = red(L, 100000n)[0], b = red(L * rate, 100000000n)[0], t = red(L * (1000n + rate), 100000000n)[0];
+      return { base: a, igv: b, tot: t, P: P, cuadra: t === P && a + b === P && sb + si === P };
+    }
+    var T = validas.length ? totales() : null;
+    if (T && !T.cuadra) {
+      fuera: for (var k = validas.length - 1; k >= 0; k--) {
+        var f = validas[k];
+        for (var j = 1; j < f.lista.length; j++) {
+          f.elegido = j; var t2 = totales();
+          if (t2.cuadra) { T = t2; break fuera; }
+        }
+        f.elegido = 0; T = totales();
+      }
+    }
+    return { filas: filas, T: T, rate: rate };
+  }
+
+  // ---------- Pantalla ----------
+  function pintarControles() {
+    [['tasa', S.tasa], ['afec', S.afec], ['modo', S.modo]].forEach(function (x) {
+      [].forEach.call($(x[0]).querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === x[1])); b.classList.toggle('primary', b.dataset.v === x[1]); });
+    });
+    $('tasa').style.opacity = S.afec === 'gravado' ? '1' : '.45';
+  }
+  function pintarItems() {
+    var pl = S.modo === 'unidad' ? 'Precio por unidad con IGV' : 'Precio total con IGV';
+    $('calc-items').innerHTML = S.items.map(function (it, i) {
+      return '<div class="item" data-i="' + i + '">' +
+        '<div class="item-top"><b>Ítem ' + (i + 1) + '</b>' + (S.items.length > 1 ? '<button type="button" class="quitar x" data-quitar="' + i + '">Quitar</button>' : '') + '</div>' +
+        '<div class="dos"><label class="f">Cantidad<input data-k="q" inputmode="decimal" value="' + esc(it.q) + '" aria-label="Cantidad del ítem ' + (i + 1) + '"></label>' +
+        '<label class="f">' + pl + '<span class="money"><span>S/</span><input data-k="p" inputmode="decimal" placeholder="0.00" value="' + esc(it.p) + '" aria-label="' + pl + ' del ítem ' + (i + 1) + '"></span></label></div>' +
+        '<label class="f">Descripción (opcional)<input data-k="d" value="' + esc(it.d) + '" placeholder="Torta de chocolate 20 cm"></label>' +
+        '<div class="out" id="out' + i + '"></div></div>';
+    }).join('');
+  }
+  function pintarResultados() {
+    var R = calcular();
+    R.filas.forEach(function (f) {
+      var box = $('out' + f.i); if (!box) return;
+      if (!f.ok) { box.innerHTML = '<small>Valor Unitario para SUNAT</small><p class="vacio">Escribe la cantidad y el precio.</p>'; return; }
+      var c = f.lista[f.elegido], vu = textoVU(c.v, c.dec);
+      var porUnidad = f.q ? f.pc / f.q : 0;
+      box.innerHTML = '<small>Valor Unitario para SUNAT (sin IGV)</small>' +
+        '<div class="vu"><strong>' + vu + '</strong><button type="button" class="copiar primary" data-copiar="' + vu + '">Copiar</button></div>' +
+        '<small>SUNAT mostrará: Importe Total del Ítem <b>S/ ' + f2(f.pc) + '</b>' + (f.q !== 1 ? ' · S/ ' + f2(Math.round(porUnidad)) + ' por unidad' : '') + '</small>' +
+        (f.redondeo ? '<div class="aviso">El total del ítem sale exacto, pero con esta cantidad SUNAT podría mostrar un «monto de redondeo» de S/ 0.01.' +
+          (f.alt ? ' Para evitarlo, pon <b>Cantidad 1</b> y Valor Unitario <b>' + textoVU(f.alt.v, f.alt.dec) + '</b> (en la descripción indica la cantidad, por ejemplo «x25»).' : '') + '</div>' : '');
+    });
+    var T = R.T, h = '<h2>Resumen del comprobante</h2>';
+    if (!T) { $('res').innerHTML = h + '<p class="hint" style="margin:0">Aquí verás los totales como los mostrará SUNAT.</p>'; return; }
+    var g = S.afec === 'gravado', exo = S.afec === 'exonerado', ina = S.afec === 'inafecto';
+    h += '<dl><dt>Op. Gravada</dt><dd>S/ ' + f2(g ? T.base : 0n) + '</dd>' +
+      '<dt>Op. Exonerada</dt><dd>S/ ' + f2(exo ? T.base : 0n) + '</dd>' +
+      '<dt>Op. Inafecta</dt><dd>S/ ' + f2(ina ? T.base : 0n) + '</dd>' +
+      '<dt>IGV</dt><dd>S/ ' + f2(T.igv) + '</dd>' +
+      '<dt class="tot">Importe Total</dt><dd class="tot">S/ ' + f2(T.tot) + '</dd></dl>';
+    h += T.cuadra ? '<div class="chk ok">✓ Cuadra exacto con lo que cobras: S/ ' + f2(T.P) + '. SUNAT no agregará monto de redondeo.</div>'
+      : '<div class="chk bad">El total es S/ ' + f2(T.tot) + ', pero SUNAT podría agregar un monto de redondeo de S/ 0.01 entre la base y el IGV. Revisa los avisos de cada ítem.</div>';
+    if (Number(T.tot) > 70000) h += '<p class="hint" style="margin-top:10px">La boleta pasa de S/ 700: SUNAT pide identificar al cliente (DNI u otro documento).</p>';
+    $('res').innerHTML = h;
+  }
+  function todo() { pintarControles(); pintarItems(); pintarResultados(); }
+
+  // ---------- Eventos ----------
+  ['tasa', 'afec', 'modo'].forEach(function (id) {
+    $(id).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (id === 'tasa' && S.afec !== 'gravado') return;
+      S[id] = b.dataset.v; guardar(); todo();
+    });
+  });
+  $('calc-items').addEventListener('input', function (e) {
+    var t = e.target, it = t.closest('[data-i]'); if (!it || !t.dataset.k) return;
+    S.items[+it.dataset.i][t.dataset.k] = t.value; guardar();
+    if (t.dataset.k !== 'd') pintarResultados();
+  });
+  $('calc-items').addEventListener('click', function (e) {
+    var q = e.target.closest('[data-quitar]');
+    if (q) { S.items.splice(+q.dataset.quitar, 1); guardar(); todo(); return; }
+    var c = e.target.closest('[data-copiar]'); if (!c) return;
+    var txt = c.dataset.copiar;
+    var listo = function () { c.textContent = 'Copiado ✓'; c.classList.add('ok'); setTimeout(function () { c.textContent = 'Copiar'; c.classList.remove('ok'); }, 1600); };
+    var plan = function () {
+      var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0';
+      document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); listo(); } catch (x) { } ta.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(listo, plan); else plan();
+  });
+  $('add').addEventListener('click', function () {
+    S.items.push({ d: '', q: '1', p: '' }); guardar(); todo();
+    var ins = document.querySelectorAll('[data-k="p"]'); if (ins.length) ins[ins.length - 1].focus();
+  });
+  $('limpiar').addEventListener('click', function () {
+    S.items = [{ d: '', q: '1', p: '' }]; guardar(); todo();
+  });
+  window.__calc = { candidatos: candidatos, evalua: evalua, calcular: calcular, get S() { return S; } };
+  todo();
+})();
+</script>
+</body>
+</html>
