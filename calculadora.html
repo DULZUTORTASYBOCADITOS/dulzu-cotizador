@@ -32,7 +32,7 @@ label.f input{width:100%;font:16px Jost,system-ui,sans-serif;color:var(--ink);bo
 .out{margin-top:12px;background:var(--crema);border-radius:14px;padding:12px 14px}
 .out small{display:block;color:var(--muted);font-size:13px}
 .vu{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px}
-.vu strong{font:500 30px Fraunces,Georgia,serif;color:var(--vino);font-variant-numeric:tabular-nums;letter-spacing:.01em;word-break:break-all}
+.vu strong{font:500 26px Fraunces,Georgia,serif;color:var(--vino);font-variant-numeric:tabular-nums;letter-spacing:.01em;word-break:break-all}
 .copiar{border:0;background:var(--vino);color:#fff;border-radius:12px;min-height:44px;padding:0 16px;font:500 15px Jost,sans-serif;cursor:pointer;flex:none}
 .dz button.copiar.ok{background:var(--ok);border-color:var(--ok)}
 .out .vacio{color:var(--muted);font-size:15px;margin:6px 0}
@@ -86,39 +86,49 @@ label.f input{width:100%;font:16px Jost,system-ui,sans-serif;color:var(--ink);bo
   function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { } }
 
   // ---------- Cálculo con el mismo redondeo que SUNAT ----------
-  // v: valor unitario en diezmilésimos (4 decimales) · q: cantidad en milésimos · rate: IGV en milésimos (180 = 18 %)
-  // L = v·q en 1e-7 soles. Se revisan las dos formas en que SUNAT puede redondear:
-  //   A) Importe total = redondeo(L × (1 + IGV))
-  //   B) Op. gravada + IGV = redondeo(L) + redondeo(L × IGV)
-  // Si A y B dan el mismo total, SUNAT no agrega "monto de redondeo".
+  // SUNAT multiplica Cantidad × Valor Unitario × (1 + IGV) sin redondear el ítem (4 × 8.475 → 40.002)
+  // y redondea recién en los totales. Por eso se usa el valor unitario exacto con hasta 10 cifras
+  // (como en los comprobantes que genera el propio SUNAT, ej. 1.694915254), redondeado hacia arriba
+  // para que el ítem quede en 40.0000… y no en 39.9999…
+  // v: valor unitario en 10^-D soles · q: cantidad en milésimos · rate: IGV en milésimos (180 = 18 %)
+  var P10 = function (n) { return 10n ** BigInt(n); };
   function red(x, unidad) { var c = x / unidad, r = x % unidad, mitad = unidad / 2n; return [r >= mitad ? c + 1n : c, r === mitad]; }
-  function evalua(v, q, rate) {
-    var L = v * q, a = red(L, 100000n), b = red(L * rate, 100000000n), c = red(L * (1000n + rate), 100000000n);
-    return { L: L, base: a[0], igv: b[0], tot: c[0], empate: a[1] || b[1] || c[1] };
+  function evalua(v, D, q, rate) {
+    var L = v * q, s = P10(D), a = red(L, s * 10n), b = red(L * rate, s * 10000n), c = red(L * (1000n + rate), s * 10000n);
+    return { L: L, D: D, Ln: L * P10(10 - D), base: a[0], igv: b[0], tot: c[0], empate: a[1] || b[1] || c[1], exactoItem: L * (1000n + rate) };
   }
-  // Lista de valores unitarios que dan el total pedido: primero los que cuadran sin redondeo y con menos decimales
+  // Valor unitario con hasta 10 cifras significativas; arriba = redondeo hacia arriba
+  function preciso(pc, q, rate, arriba) {
+    var Num = pc * 10000n, Den = q * (1000n + rate), ent = (Num / Den).toString().length;
+    var D = Math.max(2, Math.min(10, 10 - ent)), n = Num * P10(D), v = n / Den, exacto = n % Den === 0n;
+    if (!exacto && arriba) v += 1n;
+    return { v: v, D: D, exacto: exacto };
+  }
   function candidatos(pc, q, rate) {
-    var exacto = Number(pc) * 1e8 / (Number(q) * (1000 + Number(rate))), ab = [], soloA = [];
-    [[100, 2], [10, 3], [1, 4]].forEach(function (pd) {
-      var paso = pd[0], c0 = Math.round(exacto / paso) * paso, lista = [];
-      for (var k = -60; k <= 60; k++) lista.push(c0 + k * paso);
-      lista.sort(function (a, b) { return Math.abs(a - exacto) - Math.abs(b - exacto); });
-      lista.forEach(function (v) {
-        if (v <= 0) return;
-        var e = evalua(BigInt(v), q, rate);
-        if (e.tot !== pc) return;
-        var c = { v: v, dec: pd[1], e: e };
-        if (e.base + e.igv === pc && !e.empate) { if (!ab.some(function (x) { return x.v === v; })) ab.push(c); }
-        else if (pd[1] === 4) soloA.push(c);
-      });
+    var lista = [], vistos = {};
+    var add = function (v, D, exacto) {
+      if (v <= 0n) return; var k = v.toString() + '/' + D; if (vistos[k]) return; vistos[k] = 1;
+      var e = evalua(v, D, q, rate); if (e.tot !== pc) return;
+      lista.push({ v: v, D: D, exacto: !!exacto, e: e, ab: e.base + e.igv === pc && !e.empate });
+    };
+    var up = preciso(pc, q, rate, true), dn = preciso(pc, q, rate, false);
+    add(up.v, up.D, up.exacto); if (!up.exacto) add(dn.v, dn.D, false);
+    // respaldo: valores cortos (2 a 4 decimales) que cuadran
+    var exacto = Number(pc) * 1e8 / (Number(q) * (1000 + Number(rate)));
+    [[100, 4], [10, 4], [1, 4]].forEach(function (pd) {
+      var c0 = Math.round(exacto / pd[0]) * pd[0];
+      for (var k = -40; k <= 40; k++) add(BigInt(c0 + k * pd[0]), 4, false);
     });
-    return { ab: ab, soloA: soloA };
+    var ab = lista.filter(function (c) { return c.ab; });
+    return { ab: ab, soloA: lista.filter(function (c) { return !c.ab; }) };
   }
-  function textoVU(v, dec) {
-    var s = (v / 1e4).toFixed(4);
-    if (dec < 4) s = (v / 1e4).toFixed(dec);
-    return s;
+  function decimal(x, D, max) { // BigInt en 10^-D → texto con hasta "max" decimales, sin ceros de más (mínimo 2)
+    if (D > max) { var u = P10(D - max); x = red(x, u)[0]; D = max; }
+    var s = x.toString().padStart(D + 1, '0'), ent = s.slice(0, s.length - D), dec = s.slice(s.length - D).replace(/0+$/, '');
+    while (dec.length < 2) dec += '0';
+    return ent + '.' + dec;
   }
+  function textoVU(c) { return decimal(c.v, c.D, 10); }
 
   function calcular() {
     var rate = S.afec === 'gravado' ? BigInt(S.tasa) : 0n, filas = [];
@@ -132,11 +142,6 @@ label.f input{width:100%;font:16px Jost,system-ui,sans-serif;color:var(--ink);bo
         f.redondeo = !c.ab.length;
         f.elegido = 0;
         f.ok = f.lista.length > 0;
-        f.qm = BigInt(qm);
-        if (f.redondeo && qm !== 1000) {
-          var uno = candidatos(BigInt(pc), 1000n, rate).ab[0];
-          if (uno) f.alt = uno;
-        }
       }
       filas.push(f);
     });
@@ -144,8 +149,8 @@ label.f input{width:100%;font:16px Jost,system-ui,sans-serif;color:var(--ink);bo
     var validas = filas.filter(function (f) { return f.ok; });
     function totales() {
       var L = 0n, sb = 0n, si = 0n, P = 0n;
-      validas.forEach(function (f) { var e = f.lista[f.elegido].e; L += e.L; sb += e.base; si += e.igv; P += BigInt(f.pc); });
-      var a = red(L, 100000n)[0], b = red(L * rate, 100000000n)[0], t = red(L * (1000n + rate), 100000000n)[0];
+      validas.forEach(function (f) { var e = f.lista[f.elegido].e; L += e.Ln; sb += e.base; si += e.igv; P += BigInt(f.pc); });
+      var a = red(L, P10(11))[0], b = red(L * rate, P10(14))[0], t = red(L * (1000n + rate), P10(14))[0];
       return { base: a, igv: b, tot: t, P: P, cuadra: t === P && a + b === P && sb + si === P };
     }
     var T = validas.length ? totales() : null;
@@ -185,13 +190,13 @@ label.f input{width:100%;font:16px Jost,system-ui,sans-serif;color:var(--ink);bo
     R.filas.forEach(function (f) {
       var box = $('out' + f.i); if (!box) return;
       if (!f.ok) { box.innerHTML = '<small>Valor Unitario para SUNAT</small><p class="vacio">Escribe la cantidad y el precio.</p>'; return; }
-      var c = f.lista[f.elegido], vu = textoVU(c.v, c.dec);
+      var c = f.lista[f.elegido], vu = textoVU(c), item = decimal(c.e.exactoItem, c.D + 6, 10);
       var porUnidad = f.q ? f.pc / f.q : 0;
       box.innerHTML = '<small>Valor Unitario para SUNAT (sin IGV)</small>' +
         '<div class="vu"><strong>' + vu + '</strong><button type="button" class="copiar primary" data-copiar="' + vu + '">Copiar</button></div>' +
-        '<small>SUNAT mostrará: Importe Total del Ítem <b>S/ ' + f2(f.pc) + '</b>' + (f.q !== 1 ? ' · S/ ' + f2(Math.round(porUnidad)) + ' por unidad' : '') + '</small>' +
-        (f.redondeo ? '<div class="aviso">El total del ítem sale exacto, pero con esta cantidad SUNAT podría mostrar un «monto de redondeo» de S/ 0.01.' +
-          (f.alt ? ' Para evitarlo, pon <b>Cantidad 1</b> y Valor Unitario <b>' + textoVU(f.alt.v, f.alt.dec) + '</b> (en la descripción indica la cantidad, por ejemplo «x25»).' : '') + '</div>' : '');
+        '<small>Pega el número completo, con todos sus decimales.</small>' +
+        '<small style="margin-top:4px">Importe Total del Ítem en SUNAT: <b>S/ ' + (c.exacto ? f2(f.pc) : esc(item)) + '</b>' + (c.exacto ? '' : ' (en la boleta queda S/ ' + f2(f.pc) + ')') + (f.q !== 1 ? ' · S/ ' + f2(Math.round(porUnidad)) + ' por unidad' : '') + '</small>' +
+        (f.redondeo ? '<div class="aviso">El total del ítem sale exacto, pero SUNAT podría mostrar un «monto de redondeo» de S/ 0.01 entre la base y el IGV.</div>' : '');
     });
     var T = R.T, h = '<h2>Resumen del comprobante</h2>';
     if (!T) { $('res').innerHTML = h + '<p class="hint" style="margin:0">Aquí verás los totales como los mostrará SUNAT.</p>'; return; }
@@ -240,7 +245,7 @@ label.f input{width:100%;font:16px Jost,system-ui,sans-serif;color:var(--ink);bo
   $('limpiar').addEventListener('click', function () {
     S.items = [{ d: '', q: '1', p: '' }]; guardar(); todo();
   });
-  window.__calc = { candidatos: candidatos, evalua: evalua, calcular: calcular, get S() { return S; } };
+  window.__calc = { candidatos: candidatos, evalua: evalua, preciso: preciso, calcular: calcular, get S() { return S; } };
   todo();
 })();
 </script>
