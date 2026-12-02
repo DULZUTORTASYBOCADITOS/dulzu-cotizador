@@ -195,7 +195,7 @@ label.f input{width:100%;font:16px Jost,system-ui,sans-serif;color:var(--ink);bo
       box.innerHTML = '<small>Valor Unitario para SUNAT (sin IGV)</small>' +
         '<div class="vu"><strong>' + vu + '</strong><button type="button" class="copiar primary" data-copiar="' + vu + '">Copiar</button></div>' +
         '<small>Pega el número completo, con todos sus decimales.</small>' +
-        '<small style="margin-top:4px">Importe Total del Ítem en SUNAT: <b>S/ ' + (c.exacto ? f2(f.pc) : esc(item)) + '</b>' + (c.exacto ? '' : ' (en la boleta queda S/ ' + f2(f.pc) + ')') + (f.q !== 1 ? ' · S/ ' + f2(Math.round(porUnidad)) + ' por unidad' : '') + '</small>' +
+        '<small style="margin-top:4px">Importe Total del Ítem en SUNAT: <b>S/ ' + (c.exacto ? f2(f.pc) : esc(item)) + '</b>' + (c.exacto ? '' : '. Es normal: SUNAT no redondea el ítem; el total de la boleta queda en <b>S/ ' + f2(f.pc) + '</b>') + (f.q !== 1 ? ' · S/ ' + f2(Math.round(porUnidad)) + ' por unidad' : '') + '</small>' +
         (f.redondeo ? '<div class="aviso">El total del ítem sale exacto, pero SUNAT podría mostrar un «monto de redondeo» de S/ 0.01 entre la base y el IGV.</div>' : '');
     });
     var T = R.T, h = '<h2>Resumen del comprobante</h2>';
