@@ -449,7 +449,7 @@ const hayTorta=["tematica","porciones","pisos","sabor","relleno","cobertura","co
 const vacio=!hayTorta&&!filled.length;
 const verTorta=hayTorta||vacio;
 const grupos=["caj","boc","tem","pos"].filter(g=>porG[g].length||(vacio&&g==="boc"));
-const u4=porG.tem.length>0;
+const u4=true; /* 07/12/2026: P. unit. en todas las filas */
 const sumG=g=>porG[g].reduce((a,b)=>a+num(b.p),0);
 const conP=g=>porG[g].some(b=>has(b.p));
 const jn=a=>a.filter(x=>has(x)).join(" · ");
@@ -462,10 +462,10 @@ const m=String(S.pisos||"").match(/^(\d+) tortas · (.*)$/);const cant=m?m[1]:"1
 const l1=jn([pisosTxt,S.porciones,has(S.relleno)?"relleno "+S.relleno:"",has(S.cobertura)?"cobertura "+S.cobertura:""]);
 const l2=jn([has(S.tematica)?"Temática: "+S.tematica:"",has(S.colores)?"colores "+S.colores:"",has(S.mensaje)?"mensaje “"+S.mensaje+"”":""]);
 const sub=[l1,l2,has(S.decoracion)?S.decoracion:""].filter(x=>x).map(x=>esc(x)).join("<br>");
-rows+=cat("Torta","#D8334F","#FBE3E7","#D8334F")+'<div class="q-r"><span class="d">'+(has(S.sabor)?"Torta "+esc(S.sabor):"Torta")+(sub?'<span class="s">'+sub+'</span>':"")+'</span><span class="n">'+(hayTorta?cant:"")+'</span>'+(u4?'<span class="n"></span>':'')+'<span class="n">'+(has(S.precioTorta)?money(num(S.precioTorta)):"S/")+'</span></div>'}
+rows+=cat("Torta","#D8334F","#FBE3E7","#D8334F")+'<div class="q-r"><span class="d">'+(has(S.sabor)?"Torta "+esc(S.sabor):"Torta")+(sub?'<span class="s">'+sub+'</span>':"")+'</span><span class="n">'+(hayTorta?cant:"")+'</span>'+(u4?'<span class="n">'+(has(S.precioTorta)&&num(cant)>0?money(num(S.precioTorta)/num(cant)):"")+'</span>':'')+'<span class="n">'+(has(S.precioTorta)?money(num(S.precioTorta)):"S/")+'</span></div>'}
 grupos.forEach(g=>{const L=porG[g];rows+=cat(G[g].t,G[g].c,G[g].bg,G[g].tx);
 const n=vacio?3:L.length;for(let i=0;i<n;i++){const b=L[i];
-rows+='<div class="q-r"><span class="d">'+(b?esc(b.n):"&nbsp;")+'</span><span class="n">'+(b&&has(b.c)?esc(b.c):"")+'</span>'+(u4?'<span class="n">'+(g==="tem"&&b&&has(b.p)&&num(b.c)>0?money(num(b.p)/num(b.c)):"")+'</span>':'')+'<span class="n">'+(b&&has(b.p)?money(num(b.p)):"S/")+'</span></div>'}});
+rows+='<div class="q-r"><span class="d">'+(b?esc(b.n):"&nbsp;")+'</span><span class="n">'+(b&&has(b.c)?esc(b.c):"")+'</span>'+(u4?'<span class="n">'+(b&&has(b.p)&&num(b.c)>0?money(num(b.p)/num(b.c)):"")+'</span>':'')+'<span class="n">'+(b&&has(b.p)?money(num(b.p)):"S/")+'</span></div>'}});
 const anyTot=has(S.precioTorta)||filled.some(b=>has(b.p))||has(S.delivery);
 let tl="";const L1=(a,v)=>'<div class="q-l"><span>'+a+'</span><b>'+v+'</b></div>';
 if(verTorta)tl+=L1("Torta",has(S.precioTorta)?money(num(S.precioTorta)):"S/");
@@ -501,7 +501,7 @@ const R=(d,s,c,p)=>'<div class="q-r"><span class="d">'+d+(s?'<span class="s">'+s
 let rows="";
 if(hayT){const m=String(S.pisos||"").match(/^(\d+) tortas · (.*)$/);const cant=m?m[1]:"1";const pisosTxt=m?m[2]:S.pisos;
   rows+=R(has(S.sabor)?"Torta "+esc(S.sabor):"Torta",esc(jn([pisosTxt,S.porciones,has(S.relleno)?"relleno "+S.relleno:""])),cant,has(S.precioTorta)?money(num(S.precioTorta)):"S/")}
-filled.forEach(b=>{const cu=esTem(b)&&has(b.p)&&num(b.c)>0?money(num(b.p)/num(b.c))+" c/u":"";
+filled.forEach(b=>{const cu=has(b.p)&&num(b.c)>1?money(num(b.p)/num(b.c))+" c/u":"";
   rows+=R(has(b.n)?esc(b.n):"&nbsp;",cu,has(b.c)?esc(b.c):"",has(b.p)?money(num(b.p)):"S/")});
 if(!rows)rows=R("&nbsp;","","","S/")+R("&nbsp;","","","S/");
 const anyTot=has(S.precioTorta)||filled.some(b=>has(b.p))||has(S.delivery);
