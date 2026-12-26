@@ -58,6 +58,9 @@ input,select,textarea{font:15px Jost,sans-serif;color:var(--ink);background:#FFF
 .scan{display:flex;align-items:center;gap:14px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}.scan-doc{position:relative;width:44px;height:56px;flex:none;background:#fff;border:2px solid var(--vino);border-radius:6px;overflow:hidden}.scan-doc i{display:block;height:3px;border-radius:2px;background:var(--line);margin:7px 6px 0}.scan-doc i:nth-child(2){width:60%}.scan-doc i:nth-child(4){width:70%}.scan-doc b{position:absolute;left:0;right:0;height:3px;background:var(--coral);box-shadow:0 0 8px 2px var(--coral);animation:scanmov 1.6s ease-in-out infinite}@keyframes scanmov{0%{top:0}50%{top:calc(100% - 3px)}100%{top:0}}.scan-t{position:relative;flex:1;min-height:40px;font-weight:500}.scan-t span{position:absolute;left:0;top:0;opacity:0;animation:scantxt 9s infinite}.scan-t span:nth-child(2){animation-delay:3s}.scan-t span:nth-child(3){animation-delay:6s}@keyframes scantxt{0%{opacity:0;transform:translateY(4px)}5%,30%{opacity:1;transform:none}35%,100%{opacity:0}}
 .scan-doc.qr{background:conic-gradient(var(--vino) 25%,#fff 0 50%,var(--vino) 0 75%,#fff 0) 0 0/11px 11px}.scan-t span.on{opacity:1;animation:none}
 .chk{display:flex;gap:12px;align-items:center;border-radius:12px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:1.35}.chk.ok{background:var(--ok);color:#fff;animation:chkpop .5s ease}.chk.bad{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn)}.chk-i{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;background:rgba(255,255,255,.28)}.chk.bad .chk-i{background:var(--warn);color:#fff}@keyframes chkpop{0%{transform:scale(.95);opacity:.4}60%{transform:scale(1.02)}100%{transform:scale(1);opacity:1}}
+.doc-chk{border:1px solid var(--warn);background:var(--warnbg);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14.5px}.doc-chk>b{display:block;font-size:16px;color:var(--warn)}.doc-chk p{margin:4px 0 8px}
+.doc-num{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:baseline;margin:0 0 8px}.doc-num span{color:var(--muted);font-size:13px}.doc-num code{font:600 18px/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}.doc-num mark{background:var(--coral);color:#fff;border-radius:3px}
+.doc-bt{display:flex;flex-wrap:wrap;gap:8px}.doc-bt .btn{flex:1 1 180px}.doc-bt .btn[data-doc=si]{background:var(--vino)!important;color:#fff!important}
 </style>
 </head>
 <body class="dz">
@@ -94,7 +97,7 @@ input,select,textarea{font:15px Jost,sans-serif;color:var(--ink);background:#FFF
       <button class="btn sec" id="pdf-btn" type="button" style="width:100%;margin-bottom:12px">Subir PDF o imagen guardada</button>
       <input type="file" id="foto" accept="image/*" capture="environment" hidden>
       <input type="file" id="foto-pdf" accept="application/pdf,.pdf,image/*" hidden>
-      <div id="f-msg"></div><div id="f-ia" style="margin-bottom:10px"></div>
+      <div id="f-msg"></div><div id="f-ia" style="margin-bottom:10px"></div><div id="f-doc"></div>
       <div class="row">
         <label>Tipo
           <select id="c-tipo">
@@ -208,7 +211,7 @@ function cargar() {
     const sel = $('selMes'), prev = sel.value;
     sel.innerHTML = d.meses.map(m => `<option value="${esc(m.per)}">${esc(m.mes)}</option>`).join('');
     sel.value = prev || (d.meses.some(m => m.per === d.actual) ? d.actual : d.meses[0].per);
-    pintar();
+    pintar(); pintarDoc();
     $('ult').innerHTML = d.ultimas.length ? '<thead><tr><th>Proveedor</th><th>Fecha</th><th>IGV</th><th>Total</th></tr></thead><tbody>' +
       d.ultimas.map(u => `<tr><td>${esc(u.prov || u.serie)}<br><small style="color:var(--muted)">${esc(u.tipo)} ${esc(u.serie)} · ${u.credito === 'Sí' ? 'con crédito' : 'sin crédito'}</small></td><td>${esc(u.fecha)}</td><td>${esc(u.igv)}</td><td>${esc(u.total)}</td></tr>`).join('') + '</tbody>'
       : '<tbody><tr><td>Aún no hay compras registradas.</td></tr></tbody>';
@@ -241,12 +244,15 @@ $('guardar').onclick = () => {
   if (f.tipo === '01' && !/^\d{11}$/.test(f.ruc)) { box.innerHTML = '<div class="msg err">El RUC del proveedor debe tener 11 dígitos.</div>'; return; }
   if (f.tipo === '01' && !f.prov) { box.innerHTML = '<div class="msg err">Escribe el nombre del proveedor.</div>'; return; }
   if (ITEMS.length && Math.abs(Math.round(ITEMS.reduce((s, x) => s + x.sub, 0) * 100) - Math.round(totalActual() * 100)) > 2) { box.innerHTML = '<div class="msg err">Los productos no suman el total de la factura (se acepta hasta S/ 0.02 de diferencia por redondeo). Corrigelos o quitalos con la X antes de registrar.</div>'; return; }
+  if (docPendiente()) { box.innerHTML = '<div class="msg err">Falta confirmar arriba si la factura es de tu negocio.</div>'; $('f-doc').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (docDistinto() && DOC.ok) f.obs = 'RUC del cliente verificado a mano (' + (DOC.qr ? 'el QR dice ' : 'la IA leyó ') + DOC.leido + ')';
   $('guardar').disabled = true; box.innerHTML = '<div class="msg">Guardando…</div>';
   run('apiRegistrarCompra', f).then(r => {
     box.innerHTML = `<div class="msg ${r.dup ? 'err' : 'ok'}">${esc(r.msg)}</div>`;
     if (!r.dup && ITEMS.length) { const it = ITEMS.map(x => ({ desc: x.desc, cant: x.cant, unidad: x.unidad, sub: x.sub, afect: x.afect })); ITEMS = []; pintarItems(); $('f-ia').innerHTML = ''; run('apiGuardarItemsFoto', { tipo: f.tipo, fecha: f.fecha, serie: f.serie, ruc: f.ruc, prov: f.prov, items: it }).catch(() => { }); }
     if (!r.dup && FOTO) { const b = FOTO; FOTO = null; $('f-msg').innerHTML = ''; run('apiGuardarFoto', b, f.fecha + ' ' + f.serie).catch(() => { }); }
     if (!r.dup) ['c-serie', 'c-ruc', 'c-prov', 'c-total', 'c-base', 'c-nog', 'c-igv', 'c-det'].forEach(id => $(id).value = '');
+    if (!r.dup) { DOC = null; pintarDoc(); }
     calcular(); cargar();
   }).catch(e => box.innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`).finally(() => $('guardar').disabled = false);
 };
@@ -406,6 +412,34 @@ function aplicarQR(d) {
 }
 $('foto-drop').onclick = () => $('foto').click();
 $('foto-drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('foto').click(); } };
+// ¿La factura es del negocio? Si el documento del cliente leído no es tu RUC, se confirma a mano
+let DOC = null, COMP_SEQ = 0; // DOC: { leido, qr, ok }
+const docDistinto = () => !!(DOC && DOC.leido && DATA && DATA.ruc && DOC.leido !== String(DATA.ruc) && ['01', '07'].includes($('c-tipo').value));
+const docPendiente = () => docDistinto() && !DOC.ok;
+function pintarDoc() {
+  const box = $('f-doc');
+  if (!docDistinto()) { box.innerHTML = ''; return; }
+  const yo = String(DATA.ruc), le = DOC.leido;
+  if (DOC.ok) { box.innerHTML = '<div class="msg ok" style="margin:0 0 12px">✓ Confirmaste que la factura es de tu negocio. <button class="btn sec" type="button" data-doc="deshacer" style="padding:5px 12px;font-size:13px">Deshacer</button></div>'; return; }
+  const dif = le.length === yo.length ? [...le].filter((c, i) => c !== yo[i]).length : 0;
+  const marcado = dif ? [...le].map((c, i) => c === yo[i] ? c : '<mark>' + c + '</mark>').join('') : esc(le);
+  box.innerHTML = '<div class="doc-chk" role="alert"><b>¿Esta factura es de tu negocio?</b><p>' +
+    (DOC.qr ? 'El código QR dice que se emitió a otro documento. El QR no se lee mal aunque el papel esté gastado: confirma solo si en la factura impresa figura tu RUC.'
+      : 'El RUC del cliente que leí no coincide con el tuyo' + (dif && dif <= 3 ? ' en ' + dif + (dif === 1 ? ' dígito' : ' dígitos') + '. Puede ser una mala lectura del papel' : '') + '. Míralo en la factura impresa.') +
+    '</p><div class="doc-num"><span>Leí</span><code>' + marcado + '</code><span>Tu RUC</span><code>' + esc(yo) + '</code></div>' +
+    '<div class="doc-bt"><button class="btn" type="button" data-doc="si">Sí, es de mi negocio</button><button class="btn sec" type="button" data-doc="no">No, descartarla</button></div></div>';
+}
+$('f-doc').addEventListener('click', e => {
+  const b = e.target.closest('[data-doc]'); if (!b || !DOC) return;
+  const a = b.dataset.doc;
+  if (a === 'no') {
+    COMP_SEQ++; DOC = null; FOTO = null; ITEMS = []; pintarItems();
+    ['c-serie', 'c-ruc', 'c-prov', 'c-total', 'c-base', 'c-nog', 'c-igv', 'c-det'].forEach(id => $(id).value = '');
+    $('f-ia').innerHTML = ''; $('f-msg').innerHTML = '<div class="msg">Factura descartada: no se registró.</div>'; calcular();
+  } else DOC.ok = a === 'si';
+  $('c-msg').innerHTML = ''; pintarDoc();
+});
+$('c-tipo').addEventListener('change', pintarDoc);
 // Productos leídos con IA (editables)
 let ITEMS = [];
 function totalActual() { return modo() === 'mixto' ? n($('c-base').value) + n($('c-nog').value) + n($('c-igv').value) : n($('c-total').value); }
@@ -460,16 +494,16 @@ function aplicarIA(d) {
     $('c-nog').value = Math.max(0, nog || Math.round((tot - base - igv) * 100) / 100).toFixed(2);
   }
   const doc = String(d.doc_cliente || '').replace(/\D/g, '');
-  if (doc && DATA && DATA.ruc && doc !== DATA.ruc) $('f-msg').insertAdjacentHTML('beforeend',
-    '<div class="msg err">Parece emitida al documento ' + esc(doc) + ', no a tu RUC: no daría crédito fiscal.</div>');
+  DOC = doc ? { leido: doc, qr: false, ok: false } : null; pintarDoc();
   if (tipo === '03') $('f-msg').insertAdjacentHTML('beforeend', '<div class="msg err">Es una boleta: no da crédito fiscal. Pide factura con tu RUC.</div>');
 }
 function afinarConIA(d) { const c = x => Math.round(x * 100), igv = n(d.igv), tot = n(d.total), grav = n(d.op_gravada), nog = n(d.op_exonerada) + n(d.op_inafecta); if (c(tot) !== c(n($('c-total').value)) || c(igv) !== c(n($('c-igv').value))) return false; if (c(grav) + c(nog) + c(igv) !== c(tot)) return false; setModo('mixto'); $('c-base').value = grav.toFixed(2); $('c-nog').value = nog.toFixed(2); calcular(); return true; }
 async function leerConIA(tieneQR) {
-  const box = $('f-ia');
+  const box = $('f-ia'), sec = COMP_SEQ;
   box.innerHTML = '<div class="scan"><div class="scan-doc"><i></i><i></i><i></i><i></i><i></i><b></b></div><div class="scan-t"><span>Leyendo la factura...</span><span>Identificando productos...</span><span>Revisando montos e IGV...</span></div></div>';
   try {
     const r = await run('apiLeerFoto', FOTO);
+    if (sec !== COMP_SEQ) return; // se descartó o se cargó otro comprobante mientras leía
     if (!r.ok && r.sinClave) {
       box.innerHTML = '<div class="msg err">Para leer productos desde la foto falta activar la IA: en la hoja, menú Dulzú → Configurar lectura de fotos (IA).</div>';
       return;
@@ -482,14 +516,14 @@ async function leerConIA(tieneQR) {
     calcular(); pintarItems();
     box.innerHTML = '<div class="msg ok">La IA leyó ' + ITEMS.length + ' producto(s)' + (tieneQR ? '' : ' y los datos del comprobante') +
       '. Compáralos con la factura antes de registrar.</div>' + (tieneQR ? (fino ? '<div class="msg ok">Base y no gravado confirmados al centimo con la factura.</div>' : '<div class="msg err">No pude confirmar la base y el no gravado al centimo: revisalos con la factura.</div>') : '');
-  } catch (e) { box.innerHTML = '<div class="msg err">' + esc(e.message || e) + '</div>'; }
+  } catch (e) { if (sec === COMP_SEQ) box.innerHTML = '<div class="msg err">' + esc(e.message || e) + '</div>'; }
 }
 
 async function procesarComprobante(file) {
   const pdf = esPdf(file), box = $('f-msg');
   const escaneo = t => '<div class="scan"><div class="scan-doc qr"><b></b></div><div class="scan-t"><span class="on">' + t + '</span></div></div>';
   box.innerHTML = escaneo(pdf ? 'Abriendo el PDF...' : 'Buscando el codigo QR de la factura...');
-  $('f-ia').innerHTML = ''; ITEMS = []; pintarItems(); FOTO = null;
+  $('f-ia').innerHTML = ''; ITEMS = []; pintarItems(); FOTO = null; DOC = null; COMP_SEQ++; pintarDoc(); $('c-msg').innerHTML = '';
   // Comprobante nuevo: no arrastrar serie, RUC, proveedor ni detalle del anterior
   ['c-serie', 'c-ruc', 'c-prov', 'c-det'].forEach(id => $(id).value = '');
   try {
@@ -506,7 +540,7 @@ async function procesarComprobante(file) {
       aplicarQR(d);
       const avisos = [];
       if (d.tipo === '03') avisos.push('Es una boleta: no da crédito fiscal. Pide factura con tu RUC.');
-      if (d.ndoc && DATA && DATA.ruc && d.ndoc !== DATA.ruc) avisos.push('Está emitida al documento ' + d.ndoc + ', no a tu RUC: no dará crédito fiscal.');
+      DOC = d.ndoc ? { leido: d.ndoc, qr: true, ok: false } : null; pintarDoc();
       box.innerHTML = '<div class="msg ok">QR leído: ' + esc(d.serie) + ' · Total S/ ' + f2(d.total) + ' · IGV S/ ' + f2(d.igv) + ' (total e IGV exactos del QR).</div>' +
         avisos.map(a => '<div class="msg err">' + esc(a) + '</div>').join('') + aviso;
       ponerProveedor();
